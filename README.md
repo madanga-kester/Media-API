@@ -43,4 +43,4 @@ Without MinIO, 11 unit tests and 92 integration tests passed; 12 MinIO integrati
 
 The pinned MinIO reference is `minio/minio:RELEASE.2025-09-07T16-13-09Z`. The release pin avoids a moving `latest` tag. MinIO community edition is source-first and no longer publishes the former downloadable binaries. Docker and the Docker Compose CLI are not installed in this sandbox. Compose YAML parsing and schema checks ran, and equivalent API/Worker `dotnet publish` steps ran; Docker builds and Compose execution did not. Hadolint was unavailable from the apt package source, so it was not run.
 
-See [docs/INTEGRATION.md](docs/INTEGRATION.md) for routes, token format, and test configuration. See [docs/OPERATIONS.md](docs/OPERATIONS.md) for configuration, monitoring, capacity measurements, connection budgets, backup/restore, and rollback procedure. Round 3g execution evidence and unresolved checks are in [VALIDATION_RESULTS.md](VALIDATION_RESULTS.md), [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md), and `validation/round3g/`.
+
