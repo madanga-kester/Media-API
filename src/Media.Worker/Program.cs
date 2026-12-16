@@ -1,0 +1,1 @@
+using Media.Infrastructure;var b=Host.CreateApplicationBuilder(args);b.Services.AddMediaInfrastructure(b.Configuration);var host=b.Build();StorageConfigurationLog.Write(host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("StorageConfiguration"),b.Configuration);await host.RunAsync();
