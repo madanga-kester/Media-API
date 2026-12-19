@@ -9,7 +9,7 @@ RUN dotnet restore src/Media.Worker/Media.Worker.csproj
 COPY src/ src/
 RUN dotnet publish src/Media.Worker/Media.Worker.csproj --configuration Release --no-restore --output /out /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/runtime:10.0-bookworm-slim AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble AS runtime
 ENV DOTNET_ENVIRONMENT=Production \
     DOTNET_RUNNING_IN_CONTAINER=true
 RUN apt-get update \

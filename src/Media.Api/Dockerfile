@@ -9,7 +9,7 @@ RUN dotnet restore src/Media.Api/Media.Api.csproj
 COPY src/ src/
 RUN dotnet publish src/Media.Api/Media.Api.csproj --configuration Release --no-restore --output /out /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-bookworm-slim AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble AS runtime
 ENV ASPNETCORE_ENVIRONMENT=Production \
     ASPNETCORE_URLS=http://+:8080 \
     DOTNET_RUNNING_IN_CONTAINER=true

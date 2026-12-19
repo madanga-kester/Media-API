@@ -16,11 +16,20 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.OpenApi;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using System.Threading.RateLimiting;
+using System.Text.Json.Serialization;
+using Media.Api.Contract;
 
 var builder = WebApplication.CreateBuilder(args);
 ProductionConfiguration.Validate(builder.Configuration, builder.Environment.EnvironmentName);
-builder.Services.AddMediaInfrastructure(builder.Configuration, includeWorkers: false);
+builder.Services.AddMediaInfrastructure(builder.Configuration, includeWorkers: builder.Configuration.GetValue<bool>("Workers:RunInApi"));
 builder.Services.AddSingleton<MediaReadCache>();
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<MediaType>());
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<ModerationState>());
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<ProcessingStatus>());
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<ProcessingStepStatus>());
+});
 builder.Services.AddSingleton<OperationalMetrics>();
 var corsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddPolicy("configured-origins", policy => { if (corsOrigins.Length > 0) policy.WithOrigins(corsOrigins).AllowAnyHeader().AllowAnyMethod(); }));
@@ -50,6 +59,12 @@ builder.Services.AddSwaggerGen(options =>
     {
         [new OpenApiSecuritySchemeReference("Bearer", document)] = []
     });
+
+    options.SupportNonNullableReferenceTypes();
+    options.UseAllOfToExtendReferenceSchemas();
+    options.OperationFilter<ApiContractOperationFilter>();
+    options.SchemaFilter<ReadableEnumSchemaFilter>();
+    options.SchemaFilter<ResponseRequiredSchemaFilter>();
 });
 
 builder.Services.AddAuthentication("MabizFailClosed").AddScheme<AuthenticationSchemeOptions, FailClosedAuthenticationHandler>("MabizFailClosed", _ => { });
@@ -107,10 +122,11 @@ app.MapGet("/metrics", async (HttpContext http, OperationalMetrics metrics, Medi
     foreach (var step in await db.MediaProcessingSteps.AsNoTracking().Where(x => x.Status == ProcessingStepStatus.Completed && x.StartedAt != null && x.CompletedAt != null).GroupBy(x => x.Step).Select(x => new { Name = x.Key, Count = x.Count(), Seconds = x.Sum(y => (y.CompletedAt!.Value - y.StartedAt!.Value).TotalSeconds) }).ToListAsync(ct)) rows.Add($"mabiz_processing_step_duration_seconds_sum{{step=\"{step.Name}\"}} {step.Seconds:F3}\nmabiz_processing_step_duration_seconds_count{{step=\"{step.Name}\"}} {step.Count}");
     rows.Add($"mabiz_clamav_failures_total {RuntimeCounters.ClamAvFailures}");
     rows.Add($"mabiz_storage_object_not_found_total {RuntimeCounters.MissingStorageObjects}");
+    rows.Add($"mabiz_storage_cleanup_failures_total {RuntimeCounters.StorageCleanupFailures}");
     rows.Add($"mabiz_stuck_jobs_recovered_total {RuntimeCounters.RecoveredStuckJobs}");
     foreach (var group in await db.MediaAssets.AsNoTracking().GroupBy(x => x.ModerationState).Select(x => new { State = x.Key, Count = x.Count() }).ToListAsync(ct)) rows.Add($"mabiz_moderation_assets{{state=\"{group.State}\"}} {group.Count}");
     foreach (var group in await db.MediaAssets.AsNoTracking().Where(x => x.ModerationScanVerdict != null).GroupBy(x => x.ModerationScanVerdict).Select(x => new { Verdict = x.Key, Count = x.Count() }).ToListAsync(ct)) rows.Add($"mabiz_moderation_scans{{verdict=\"{group.Verdict}\"}} {group.Count}");
-    return Results.Text(string.Join("", rows), "text/plain; version=0.0.4; charset=utf-8");
+    return Results.Text(string.Join("\n", rows) + "\n", "text/plain; version=0.0.4; charset=utf-8");
 }).ExcludeFromDescription();
 
 app.MapGet("/api/v1/media", async ([AsParameters] MediaListQuery query, MediaDb db, IRequestIdentity identity, IMediaAuthorization auth, IMemoryCache cache, MediaReadCache readCache, HttpContext http, IConfiguration config, CancellationToken ct) => await ListMediaAsync(query, db, identity, auth, cache, readCache, http, config["Delivery:PublicBaseUrl"], ct));
@@ -1138,7 +1154,7 @@ static bool Fraction(JsonElement element, string name, double fallback) => eleme
 static bool Range(JsonElement element, string name, double minimum, double maximum, double fallback) => !element.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Number && value.GetDouble() >= minimum && value.GetDouble() <= maximum;
 static bool NonNegative(JsonElement element, string name, double fallback) => !element.TryGetProperty(name, out var value) || value.ValueKind == JsonValueKind.Number && value.GetDouble() >= 0;
 
-static bool BusinessTenantMatches(string? tenantId, Guid businessId) => string.Equals(tenantId, "b:" + businessId, StringComparison.OrdinalIgnoreCase) || string.Equals(tenantId, businessId.ToString(), StringComparison.OrdinalIgnoreCase);
+static bool BusinessTenantMatches(string? tenantId, Guid businessId) => string.Equals(tenantId, "biz_" + businessId.ToString("N"), StringComparison.Ordinal) || string.Equals(tenantId, "b:" + businessId, StringComparison.OrdinalIgnoreCase) || string.Equals(tenantId, businessId.ToString(), StringComparison.OrdinalIgnoreCase);
 
 static object MapBusinessMedia(MediaAsset asset, string? publicBaseUrl)
 {
@@ -1147,7 +1163,7 @@ static object MapBusinessMedia(MediaAsset asset, string? publicBaseUrl)
     return new
     {
         id = asset.Id,
-        businessId = asset.TenantId?.StartsWith("b:", StringComparison.OrdinalIgnoreCase) == true ? asset.TenantId[2..] : asset.TenantId,
+        businessId = asset.TenantId?.StartsWith("b:", StringComparison.OrdinalIgnoreCase) == true ? asset.TenantId[2..] : asset.TenantId?.StartsWith("biz_", StringComparison.Ordinal) == true && Guid.TryParseExact(asset.TenantId[4..], "N", out var parsedBusinessId) ? parsedBusinessId.ToString() : asset.TenantId,
         provider = asset.StorageProvider,
         contentType = asset.DetectedMimeType,
         sizeBytes = asset.FileSize,

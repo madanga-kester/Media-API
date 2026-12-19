@@ -13,8 +13,8 @@ public sealed class StorageOptions
     public string RootPath { get; set; } = "./data";
     public string Bucket { get; set; } = "mabiz-media";
     public string Endpoint { get; set; } = "localhost:9000";
-    public string AccessKey { get; set; } = "minioadmin";
-    public string SecretKey { get; set; } = "minioadmin";
+    public string AccessKey { get; set; } = "";
+    public string SecretKey { get; set; } = "";
     public bool UseSsl { get; set; }
     public long MultipartThresholdBytes { get; set; } = 16 * 1024 * 1024;
     public long MultipartPartSizeBytes { get; set; } = 5 * 1024 * 1024;

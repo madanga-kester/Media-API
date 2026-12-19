@@ -254,7 +254,7 @@ public sealed class Round4a1ModerationTests
         {
             Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
             using var body = JsonDocument.Parse(await detail.Content.ReadAsStringAsync());
-            Assert.Equal((int)ModerationState.Blocked, body.RootElement.GetProperty("moderationState").GetInt32());
+            Assert.Equal(nameof(ModerationState.Blocked), body.RootElement.GetProperty("moderationState").GetString());
         }
         using (var control = await SendAsync(client, HttpMethod.Get, $"/api/v1/media/{controlId}/variants/320w", reader)) Assert.Equal(HttpStatusCode.OK, control.StatusCode);
         using (var blocked = await SendAsync(client, HttpMethod.Get, $"/api/v1/media/{id}/variants/320w", reader)) Assert.Equal(HttpStatusCode.NotFound, blocked.StatusCode);
@@ -305,7 +305,7 @@ public sealed class Round4a1ModerationTests
         using (var detail = await SendAsync(client, HttpMethod.Get, $"/api/v1/media/{id}/moderation", moderator))
         {
             using var body = JsonDocument.Parse(await detail.Content.ReadAsStringAsync());
-            Assert.Equal((int)ModerationState.PendingReview, body.RootElement.GetProperty("moderationState").GetInt32());
+            Assert.Equal(nameof(ModerationState.PendingReview), body.RootElement.GetProperty("moderationState").GetString());
             Assert.Single(body.RootElement.GetProperty("history").EnumerateArray());
         }
         await using (var scope = factory.Services.CreateAsyncScope())

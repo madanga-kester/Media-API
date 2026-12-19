@@ -486,7 +486,7 @@ public sealed class ApiIntegrationTests : IClassFixture<MediaApiFactory>
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var response = await client.SendAsync(request);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var items = await response.Content.ReadFromJsonAsync<List<MediaLookupItem>>();
+        var items = await response.Content.ReadFromJsonAsync<List<MediaLookupItem>>(new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web) { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } });
         Assert.NotNull(items);
         Assert.True(items!.Single(x => x.Id == own).Exists);
         var otherItem = items.Single(x => x.Id == other);

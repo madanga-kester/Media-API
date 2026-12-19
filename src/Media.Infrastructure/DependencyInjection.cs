@@ -11,6 +11,8 @@ public static class DependencyInjection
     public static IServiceCollection AddMediaInfrastructure(this IServiceCollection s, IConfiguration c, bool includeWorkers = true)
     {
         ProductionConfiguration.Validate(c, c["ASPNETCORE_ENVIRONMENT"] ?? "Production");
+        if ((c["Storage:Provider"] ?? "local").Equals("s3", StringComparison.OrdinalIgnoreCase) && (string.IsNullOrWhiteSpace(c["Storage:AccessKey"]) || string.IsNullOrWhiteSpace(c["Storage:SecretKey"])))
+            throw new InvalidOperationException("Storage:AccessKey and Storage:SecretKey are required when Storage:Provider is s3.");
         s.Configure<StorageOptions>(c.GetSection("Storage"));
         s.Configure<StorageIdentityOptions>(o => o.ServiceName = includeWorkers ? "worker" : "api");
         s.AddOptions<ModerationOptions>().Bind(c.GetSection("Moderation")).ValidateOnStart();
@@ -65,7 +67,7 @@ public static class DependencyInjection
         if (c.GetValue<bool>("ClamAV:Enabled")) s.AddSingleton<IMalwareScanner, ClamAvScanner>(); else s.AddSingleton<IMalwareScanner, RejectingMalwareScanner>();
         if (!string.IsNullOrWhiteSpace(authKey)) s.AddScoped<IMediaAuthorization, UploadTokenAuthorization>();
         else s.AddSingleton<IMediaAuthorization, DenyAuthorization>();
-        if ((c["Storage:Provider"] ?? "local").Equals("s3", StringComparison.OrdinalIgnoreCase)) s.AddSingleton<IObjectStorage, S3ObjectStorage>(); else s.AddSingleton<IObjectStorage, LocalObjectStorage>();
+        if ((c["Storage:Provider"] ?? "local").Equals("s3", StringComparison.OrdinalIgnoreCase)) s.AddAlertingObjectStorage<S3ObjectStorage>(); else s.AddAlertingObjectStorage<LocalObjectStorage>();
         s.AddSingleton<IPresignedUploadStorage>(sp => (IPresignedUploadStorage)sp.GetRequiredService<IObjectStorage>());
         s.AddSingleton<IMultipartUploadStorage>(sp => (IMultipartUploadStorage)sp.GetRequiredService<IObjectStorage>());
         s.AddHostedService<StorageIdentityReporter>();

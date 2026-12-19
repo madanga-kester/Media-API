@@ -40,4 +40,7 @@ public static class RuntimeCounters
     public static void RecordClamAvFailure() => Interlocked.Increment(ref clamAvFailures);
     public static void RecordMissingStorageObject() => Interlocked.Increment(ref missingStorageObjects);
     public static void RecordRecoveredStuckJobs(long count) { if (count > 0) Interlocked.Add(ref recoveredStuckJobs, count); }
+    static long storageCleanupFailures;
+    public static long StorageCleanupFailures => Interlocked.Read(ref storageCleanupFailures);
+    public static void RecordStorageCleanupFailure() => Interlocked.Increment(ref storageCleanupFailures);
 }
