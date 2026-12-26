@@ -198,6 +198,7 @@ public sealed class SafetyScanService(IContentSafetyScanner scanner, IObjectStor
         db.MediaAuditLogs.Add(new MediaAuditLog { OwnerId = asset.OwnerId, TenantId = asset.TenantId, Action = "moderation_pendingreview", MediaAssetId = asset.Id, DetailsJson = JsonSerializer.Serialize(new { source = "scanner", reasonCode }) });
         var payload = $"{{\"id\":\"{asset.Id}\",\"reasonCode\":\"{reasonCode}\"}}";
         if (!await db.OutboxEvents.AnyAsync(x => x.EventType == "media-held" && x.PayloadJson == payload, ct)) db.OutboxEvents.Add(new OutboxEvent { EventType = "media-held", TenantId = asset.TenantId, PayloadJson = payload });
+        CdnPurge.Enqueue(db, asset.TenantId, asset.Id);
     }
 
     private static SafetyScanOutcome? ParseOutputs(string json)

@@ -7,7 +7,7 @@ using Swashbuckle.AspNetCore.SwaggerGen;
 
 namespace Media.Api.Contract;
 
-public sealed record ErrorResponse(string Error, string? Field = null);
+public sealed record ErrorResponse(string Error, string Message, string? CorrelationId = null, IReadOnlyList<string>? RequiredScopes = null, string? Field = null);
 
 public sealed record TakedownNoticeBody(string ClaimantReference, string? Notes = null);
 public sealed record CounterNoticeBody(string ClaimantReference, string? Notes = null);
@@ -139,6 +139,9 @@ public static class ApiContract
         ["GET /api/v1/media/{id}/variants/{name}"] = File(PublicOrRead, "application/octet-stream", "403,404", true),
         ["GET /api/v1/media/{id}/hls/master.m3u8"] = File(PublicOrRead, "application/vnd.apple.mpegurl", "403,404", true),
         ["GET /api/v1/media/{id}/hls/{rendition}/{segment}"] = File(PublicOrRead, "video/mp2t", "403,404", true),
+        ["GET /api/v1/media/{id}/hls-link"] = Op(Read, 200, typeof(HlsLinkResponse), "403,404,503"),
+        ["GET /api/v1/media/{id}/hls/s/{token}/master.m3u8"] = File(Signature, "application/vnd.apple.mpegurl", "401,404", true),
+        ["GET /api/v1/media/{id}/hls/s/{token}/{rendition}/{segment}"] = File(Signature, "video/mp2t", "401,404", true),
         ["GET /api/v1/media/{id}/signed-url"] = Op(Read, 200, typeof(SignedUrlResponse), "403,404,503"),
         ["GET /api/v1/media/{id}/download-link"] = Op("read or manage (the original variant needs manage)", 200, typeof(DownloadLinkResponse), "403,404,503"),
         ["GET /api/v1/media/download/{id}/{name}"] = File(Signature, "application/octet-stream", "400,401,404", true),
@@ -206,7 +209,8 @@ public sealed class ApiContractOperationFilter : IOperationFilter
     public void Apply(OpenApiOperation operation, OperationFilterContext context)
     {
         var method = context.ApiDescription.HttpMethod ?? "";
-        var key = method + " /" + RouteConstraint.Replace(context.ApiDescription.RelativePath?.TrimEnd('/') ?? "", "}");
+        var lookupMethod = method == "HEAD" ? "GET" : method;
+        var key = lookupMethod + " /" + RouteConstraint.Replace(context.ApiDescription.RelativePath?.TrimEnd('/') ?? "", "}");
         if (!ApiContract.Operations.TryGetValue(key, out var contract)) return;
         var mutation = method is "POST" or "PUT" or "PATCH" or "DELETE";
 
@@ -241,6 +245,10 @@ public sealed class ApiContractOperationFilter : IOperationFilter
         }
 
         var errors = contract.Errors.Split(',').Select(int.Parse).ToHashSet();
+        var path = key[(key.IndexOf(' ') + 1)..];
+        if (contract.Scope == "any valid token") errors.Remove(403);
+        if (contract.Scope != "none (signed query string)") errors.Add(401);
+        if (path.Contains('{') || key.StartsWith("POST /api/v1/media/bulk-delete", StringComparison.Ordinal) || key.StartsWith("POST /api/v1/media/reorder", StringComparison.Ordinal)) errors.Add(404);
         if (mutation) { errors.Add(400); errors.Add(409); errors.Add(413); }
         if (contract.Body is not null) errors.Add(415);
         errors.Add(500);
@@ -281,16 +289,16 @@ public sealed class ApiContractOperationFilter : IOperationFilter
 
     private static string Describe(int status, Operation contract) => status switch
     {
-        400 => "Invalid request, or invalid_idempotency_key. The body can be empty when model binding fails.",
-        401 => "Missing or invalid credentials or signature. The body is empty.",
-        403 => "Token missing, invalid, lacking the scope, or for another tenant. The body is usually empty.",
-        404 => "Not found, or hidden by moderation, expiry or restriction. The body can be empty.",
+        400 => "Invalid request: an error code and message. Includes invalid_idempotency_key and invalid_request.",
+        401 => "unauthenticated (missing, invalid or expired token), or link_expired and invalid_signature on signed addresses.",
+        403 => "insufficient_scope (requiredScopes lists the accepted scopes, any one of them), or referer_not_allowed.",
+        404 => "not_found: missing, another tenant's or owner's, hidden by moderation, expired or restricted.",
         409 => "State conflict, idempotency_key_reused or idempotency_request_in_progress.",
-        413 => "request_too_large or quota_exceeded. The body can be empty.",
-        415 => "Unsupported request content type. The body is empty.",
+        413 => "request_too_large or quota_exceeded.",
+        415 => "unsupported_media_type.",
         429 => contract.RateLimit is null ? "Too many requests." : "rate_limit_exceeded (policy " + contract.RateLimit + ") or edit_queue_full.",
         501 => "The configured storage provider does not support this operation.",
-        503 => "Signed delivery is not configured. The body is empty.",
+        503 => "signing_unavailable: signed delivery is not configured.",
         _ => "internal_error"
     };
 
@@ -309,13 +317,13 @@ public sealed class ApiContractOperationFilter : IOperationFilter
 
 public sealed class ResponseRequiredSchemaFilter : ISchemaFilter
 {
-    private static readonly Type[] Shared = [typeof(MediaDto), typeof(VariantDto), typeof(ProcessingStepDto), typeof(MediaPage), typeof(MediaLookupItem), typeof(SignedUrlResponse), typeof(AccountJobDto), typeof(ExportDownloadDto), typeof(MediaModerationEvent)];
+    private static readonly Type[] Shared = [typeof(MediaDto), typeof(VariantDto), typeof(ProcessingStepDto), typeof(MediaPage), typeof(MediaLookupItem), typeof(SignedUrlResponse), typeof(AccountJobDto), typeof(ExportDownloadDto), typeof(MediaModerationEvent), typeof(HlsLinkResponse)];
     private static readonly Type[] RequestTypes = [typeof(TakedownNoticeBody), typeof(CounterNoticeBody), typeof(CreateCollectionBody), typeof(UpdateCollectionBody), typeof(CollectionItemsBody), typeof(CreateEditBody), typeof(EditSpecification), typeof(EditTrim), typeof(EditCrop), typeof(EditAdjust), typeof(EditFade), typeof(EditOverlay), typeof(EditAudio), typeof(EditAudioTrack), typeof(EditOutput)];
 
     public void Apply(IOpenApiSchema schema, SchemaFilterContext context)
     {
         if (schema is not OpenApiSchema { Properties: { } properties } target) return;
-        if (context.Type == typeof(ErrorResponse)) { target.Required = new HashSet<string> { "error" }; return; }
+        if (context.Type == typeof(ErrorResponse)) { target.Required = new HashSet<string> { "error", "message" }; return; }
         if (context.Type == typeof(PresignedUploadResponse)) { target.Required = new HashSet<string> { "uploadId", "expiresInSeconds", "completeUrl" }; return; }
         var isResponse = Shared.Contains(context.Type) || context.Type.Namespace == typeof(ErrorResponse).Namespace && !RequestTypes.Contains(context.Type);
         if (isResponse) target.Required = properties.Keys.ToHashSet();
@@ -324,7 +332,7 @@ public sealed class ResponseRequiredSchemaFilter : ISchemaFilter
 
 public sealed class ReadableEnumSchemaFilter : ISchemaFilter
 {
-    private static readonly Type[] Readable = [typeof(MediaType), typeof(ModerationState), typeof(ProcessingStatus), typeof(ProcessingStepStatus)];
+    private static readonly Type[] Readable = [typeof(MediaType), typeof(ModerationState), typeof(ProcessingStatus), typeof(ProcessingStepStatus), typeof(UploadStatus), typeof(AccountJobStatus)];
 
     public void Apply(IOpenApiSchema schema, SchemaFilterContext context)
     {

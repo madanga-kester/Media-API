@@ -111,7 +111,7 @@ public sealed class Round5AnalyticsShareIntegrationTests
         Assert.Equal("OG description", json.RootElement.GetProperty("description").GetString());
         Assert.Equal("image/png", json.RootElement.GetProperty("contentType").GetString());
         using var anonymous = await client.GetAsync($"/api/v1/media/{publicId}/share");
-        Assert.Equal(HttpStatusCode.Forbidden, anonymous.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
         using var privateReader = await GetAsync(client, $"/api/v1/media/{privateId}/share", Token(tenant, "reader", ["read"]));
         Assert.Equal(HttpStatusCode.OK, privateReader.StatusCode);
         using var foreign = await GetAsync(client, $"/api/v1/media/{publicId}/share", Token(other, "reader", ["read"]));
@@ -175,6 +175,7 @@ public sealed class AnalyticsFactory(int maxBatch = 50, int maxPayloadBytes = 65
         base.ConfigureWebHost(builder);
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
         {
+            ["Delivery:AllowMissingReferer"] = "false",
             ["PlaybackAnalytics:MaxBatch"] = maxBatch.ToString(),
             ["PlaybackAnalytics:MaxPayloadBytes"] = maxPayloadBytes.ToString(),
             ["PlaybackAnalytics:RetentionDays"] = retentionDays.ToString(),

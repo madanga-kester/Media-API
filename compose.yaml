@@ -51,6 +51,7 @@ services:
       Media__Auth__UploadTokenSigningKey: ${MEDIA_AUTH_UPLOAD_TOKEN_SIGNING_KEY:?Set MEDIA_AUTH_UPLOAD_TOKEN_SIGNING_KEY to at least 32 characters}
       Media__Auth__Issuer: ${MEDIA_AUTH_ISSUER:?Set MEDIA_AUTH_ISSUER}
       Media__Auth__Audience: ${MEDIA_AUTH_AUDIENCE:?Set MEDIA_AUTH_AUDIENCE}
+      Media__Auth__TenantIdPattern: mabiz-strict
       Delivery__SigningSecret: ${DELIVERY_SIGNING_SECRET:?Set DELIVERY_SIGNING_SECRET to at least 32 characters}
       Metrics__AccessKey: ${METRICS_ACCESS_KEY:?Set METRICS_ACCESS_KEY to at least 32 characters}
       Storage__Provider: ${STORAGE_PROVIDER:-s3}
@@ -90,6 +91,7 @@ services:
       Media__Auth__UploadTokenSigningKey: ${MEDIA_AUTH_UPLOAD_TOKEN_SIGNING_KEY:?Set MEDIA_AUTH_UPLOAD_TOKEN_SIGNING_KEY to at least 32 characters}
       Media__Auth__Issuer: ${MEDIA_AUTH_ISSUER:?Set MEDIA_AUTH_ISSUER}
       Media__Auth__Audience: ${MEDIA_AUTH_AUDIENCE:?Set MEDIA_AUTH_AUDIENCE}
+      Media__Auth__TenantIdPattern: mabiz-strict
       Delivery__SigningSecret: ${DELIVERY_SIGNING_SECRET:?Set DELIVERY_SIGNING_SECRET to at least 32 characters}
       Metrics__AccessKey: ${METRICS_ACCESS_KEY:?Set METRICS_ACCESS_KEY to at least 32 characters}
       Storage__Provider: ${STORAGE_PROVIDER:-s3}

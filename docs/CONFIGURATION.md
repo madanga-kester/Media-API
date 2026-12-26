@@ -12,7 +12,8 @@ Use `__` instead of `:` in environment variables, for example `Storage__AccessKe
 | Media:Auth:PreviousUploadTokenSigningKey | Optional | empty | Tokens signed with the old key fail during rotation |
 | Media:Auth:Issuer | Required | none | Startup fails; a wrong value rejects every token |
 | Media:Auth:Audience | Required | none | Startup fails; a wrong value rejects every token |
-| Media:Auth:TenantIdPattern | Optional | permissive-ascii | business-user rejects biz_ and usr_ ids; any other spelling is treated as permissive |
+| Media:Auth:TenantIdPattern | Required in Production | permissive-ascii | Production refuses to start unless it is mabiz-strict; unknown values fail startup everywhere; mabiz-strict needs biz_ or usr_ plus 32 lowercase hex in the tenant claim |
+| Media:Auth:ServiceSubjects | Optional | service | In mabiz-strict any other sub that is not usr_ plus 32 lowercase hex is rejected (comma separated list) |
 | Media:Auth:MaxSessionsPerToken | Optional | 1 | Too low rejects further uploads; too high allows token reuse |
 | Media:Auth:ClockSkewSeconds | Optional | 30 | Too low rejects valid tokens; too high extends expired ones |
 | Storage:Provider | Optional | local (s3 in Production appsettings) | API and worker cannot see the same files if local or different |
@@ -105,6 +106,25 @@ Use `__` instead of `:` in environment variables, for example `Storage__AccessKe
 | Lifecycle:OrphanCleanupDryRun / OrphanCleanupGraceHours | Optional | true / 24 | With dry run off and a short grace, live files can be deleted |
 | Lifecycle:StuckProcessingTimeoutMinutes / StuckProcessingPollSeconds | Optional | 30 / 60 | Running jobs restarted, or stuck jobs linger |
 | Logging:LogLevel:Default | Optional | Information | Missing logs or noise; keep Warning enabled for cleanup alerts |
+
+| Delivery:AllowMissingReferer | Optional | true | With an allow-list set and this false, apps that send no Referer or Origin get 403 on public media |
+| Delivery:PublicMaxAgeSeconds | Optional | 86400 | Too high delays takedowns at the CDN; 0 turns browser and CDN caching of public media off |
+| Delivery:HlsLinkDefaultSeconds | Optional | 1800 | Private video links last too short or too long; expiry is rounded up to the next hour |
+| Delivery:HlsLinkMaxSeconds | Optional | 21600 | Callers cannot ask for longer private video links |
+| Erase:MaxAttempts | Optional | 5 | Erase jobs end as Failed with erase_storage_delete_failed after this many tries |
+| Erase:RetryDelayMinutes | Optional | 5 | Wait before an erase job with failed storage deletes is retried |
+| Export:MaxAttempts | Optional | 3 | Export jobs end as Failed with export_attempts_exceeded |
+| Export:LeaseMinutes | Optional | 15 | A running export is reclaimed after this time; too low steals live jobs |
+| Storage:ReadBlockBytes | Optional | 1048576 | Size of each ranged read from S3; grows to 8 MiB on sequential reads |
+| Cdn:Purge:Provider | Optional | None | Cloudflare turns on purge after block, hold, takedown, delete and expiry |
+| Cdn:Purge:Cloudflare:ZoneId | Required with Cloudflare | none | Startup fails in Production |
+| Cdn:Purge:Cloudflare:ApiToken | Required with Cloudflare (20+ chars) | none | Startup fails; the token needs the Cache Purge permission |
+| Cdn:Purge:Cloudflare:ApiBaseUrl | Optional | https://api.cloudflare.com/client/v4 | Purge calls go to the wrong host |
+| Cdn:Purge:BatchSize | Optional | 30 | URLs per purge request; above your plan limit Cloudflare rejects the request |
+| Cdn:Purge:MaxAttempts | Optional | 8 | After this many failures the purge is dead-lettered and cdn_purge_failed is logged |
+| Cdn:Purge:RetryBaseSeconds | Optional | 2 | Retry delay base for failed purges |
+| Cdn:Purge:PollSeconds | Optional | 5 | How often the worker looks for purge requests |
+| Cdn:Purge:TimeoutSeconds | Optional | 15 | Purge calls to Cloudflare time out |
 
 ## Running the worker inside the API process
 

@@ -5,12 +5,22 @@ namespace Media.Infrastructure;
 
 public static class ProductionConfiguration
 {
+    static readonly string[] KnownTenantPatterns = ["permissive-ascii", "business-user", "mabiz-strict"];
     static readonly string[] UnsafeSecrets = ["mabiz", "minioadmin", "development", "changeme", "password"];
 
     public static void Validate(IConfiguration configuration, string environment)
     {
+        var pattern = configuration["Media:Auth:TenantIdPattern"];
+        if (!string.IsNullOrWhiteSpace(pattern) && !KnownTenantPatterns.Contains(pattern, StringComparer.OrdinalIgnoreCase)) throw new InvalidOperationException("Media:Auth:TenantIdPattern must be permissive-ascii, business-user or mabiz-strict.");
         if (!string.Equals(environment, "Production", StringComparison.OrdinalIgnoreCase)) return;
         var errors = new List<string>();
+        if (!string.Equals(pattern, UploadTokenIdentity.StrictPattern, StringComparison.OrdinalIgnoreCase)) errors.Add("Media:Auth:TenantIdPattern must be mabiz-strict in Production.");
+        if (string.Equals(configuration["Cdn:Purge:Provider"], "Cloudflare", StringComparison.OrdinalIgnoreCase))
+        {
+            if (string.IsNullOrWhiteSpace(configuration["Cdn:Purge:Cloudflare:ZoneId"])) errors.Add("Cdn:Purge:Cloudflare:ZoneId is required.");
+            RequireSecret(configuration["Cdn:Purge:Cloudflare:ApiToken"], "Cdn:Purge:Cloudflare:ApiToken", errors, 20);
+            if (!Uri.TryCreate(configuration["Delivery:PublicBaseUrl"], UriKind.Absolute, out var publicBase) || publicBase.Scheme != Uri.UriSchemeHttps) errors.Add("Delivery:PublicBaseUrl must be an absolute https URL when CDN purge is enabled.");
+        }
         var connection = configuration.GetConnectionString("MediaDb");
         if (string.IsNullOrWhiteSpace(connection)) errors.Add("ConnectionStrings:MediaDb is required.");
         else

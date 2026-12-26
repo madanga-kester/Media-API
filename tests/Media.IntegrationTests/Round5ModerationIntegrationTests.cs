@@ -48,7 +48,7 @@ public sealed class Round5ModerationIntegrationTests
             using var response = await SendAsync(client, HttpMethod.Get, path, reader);
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         }
-        using (var anonymous = await client.GetAsync($"/api/v1/media/{id}/share")) Assert.Equal(HttpStatusCode.Forbidden, anonymous.StatusCode);
+        using (var anonymous = await client.GetAsync($"/api/v1/media/{id}/share")) Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
         foreach (var path in paths)
         {
             using var response = await SendAsync(client, HttpMethod.Get, path, moderator);

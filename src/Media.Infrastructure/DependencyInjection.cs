@@ -14,6 +14,8 @@ public static class DependencyInjection
         if ((c["Storage:Provider"] ?? "local").Equals("s3", StringComparison.OrdinalIgnoreCase) && (string.IsNullOrWhiteSpace(c["Storage:AccessKey"]) || string.IsNullOrWhiteSpace(c["Storage:SecretKey"])))
             throw new InvalidOperationException("Storage:AccessKey and Storage:SecretKey are required when Storage:Provider is s3.");
         s.Configure<StorageOptions>(c.GetSection("Storage"));
+        s.Configure<CdnPurgeOptions>(c.GetSection("Cdn:Purge"));
+        CdnPurge.Configure(c);
         s.Configure<StorageIdentityOptions>(o => o.ServiceName = includeWorkers ? "worker" : "api");
         s.AddOptions<ModerationOptions>().Bind(c.GetSection("Moderation")).ValidateOnStart();
         s.AddSingleton<IValidateOptions<ModerationOptions>, ModerationOptionsValidator>();
@@ -84,6 +86,7 @@ public static class DependencyInjection
             s.AddHostedService<SoftDeletePurgeWorker>();
             s.AddHostedService<OrphanCleanupWorker>();
             s.AddHostedService<OutboxDispatcher>();
+            s.AddHostedService<CdnPurgeWorker>();
         }
         return s;
     }

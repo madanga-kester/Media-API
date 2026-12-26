@@ -81,6 +81,7 @@ public sealed class ExpiryWorker(IServiceScopeFactory scopes, IObjectStorage sto
                         db.OutboxEvents.Add(new OutboxEvent { EventType = "media-expired", TenantId = asset.TenantId, PayloadJson = $"{{\"id\":\"{asset.Id}\"}}" });
                     }
 
+                    CdnPurge.Enqueue(db, asset.TenantId, asset.Id);
                     if (failed.Count > 0) log.LogWarning("Expired media {MediaId} was marked deleted with {FailedKeyCount} storage cleanup failures", asset.Id, failed.Count);
                 }
 

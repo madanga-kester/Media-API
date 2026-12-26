@@ -20,6 +20,7 @@ public sealed class StorageOptions
     public long MultipartPartSizeBytes { get; set; } = 5 * 1024 * 1024;
     public int MultipartUrlExpiryMinutes { get; set; } = 15;
     public int IncompleteMultipartMaxAgeSeconds { get; set; } = 86400;
+    public int ReadBlockBytes { get; set; } = 1024 * 1024;
 }
 
 public sealed class LocalObjectStorage(IOptions<StorageOptions> options) : IObjectStorage, IPresignedUploadStorage, IMultipartUploadStorage
@@ -48,10 +49,11 @@ public sealed class S3ObjectStorage : IObjectStorage, IPresignedUploadStorage, I
     private readonly string bucket;
     private readonly SemaphoreSlim bucketLock = new(1, 1);
     private bool bucketReady;
+    private readonly int readBlockBytes;
     public string ProviderName => "s3";
     public S3ObjectStorage(IOptions<StorageOptions> options)
     {
-        var o = options.Value; bucket = o.Bucket;
+        var o = options.Value; bucket = o.Bucket; readBlockBytes = o.ReadBlockBytes;
         client = new MinioClient().WithEndpoint(o.Endpoint).WithCredentials(o.AccessKey, o.SecretKey).WithSSL(o.UseSsl).Build();
         var scheme = o.UseSsl ? "https" : "http";
         var endpoint = o.Endpoint.Contains("://", StringComparison.Ordinal) ? o.Endpoint : $"{scheme}://{o.Endpoint}";
@@ -59,7 +61,11 @@ public sealed class S3ObjectStorage : IObjectStorage, IPresignedUploadStorage, I
     }
     private async Task EnsureBucketAsync(CancellationToken ct) { if (bucketReady) return; await bucketLock.WaitAsync(ct); try { if (!await client.BucketExistsAsync(new BucketExistsArgs().WithBucket(bucket), ct)) await client.MakeBucketAsync(new MakeBucketArgs().WithBucket(bucket), ct); bucketReady = true; } finally { bucketLock.Release(); } }
     public async Task PutAsync(string key, Stream content, string contentType, CancellationToken ct) { await EnsureBucketAsync(ct); await client.PutObjectAsync(new PutObjectArgs().WithBucket(bucket).WithObject(key).WithStreamData(content).WithObjectSize(content.CanSeek ? content.Length - content.Position : -1).WithContentType(contentType), ct); }
-    public async Task<Stream> OpenReadAsync(string key, CancellationToken ct) { await EnsureBucketAsync(ct); var path = Path.Combine(Path.GetTempPath(), "mabiz-s3-" + Guid.NewGuid().ToString("N")); var output = File.Create(path); try { await client.GetObjectAsync(new GetObjectArgs().WithBucket(bucket).WithObject(key).WithCallbackStream(stream => stream.CopyTo(output)), ct); await output.FlushAsync(ct); output.Position = 0; return new DeleteOnDisposeStream(output, path); } catch { await output.DisposeAsync(); try { File.Delete(path); } catch { } throw; } }
+    public async Task<Stream> OpenReadAsync(string key, CancellationToken ct)
+    {
+        await EnsureBucketAsync(ct);
+        return await S3RangeStream.OpenAsync(s3, bucket, key, readBlockBytes, ct);
+    }
     public async Task DeleteAsync(string key, CancellationToken ct) { await EnsureBucketAsync(ct); await client.RemoveObjectAsync(new RemoveObjectArgs().WithBucket(bucket).WithObject(key), ct); }
     public async Task DeletePrefixAsync(string prefix, CancellationToken ct) { await EnsureBucketAsync(ct); string? token = null; do { var page = await s3.ListObjectsV2Async(new ListObjectsV2Request { BucketName = bucket, Prefix = prefix, ContinuationToken = token }, ct); foreach (var batch in (page.S3Objects ?? new List<S3Object>()).Select(x => x.Key).Chunk(1000)) if (batch.Length > 0) await s3.DeleteObjectsAsync(new DeleteObjectsRequest { BucketName = bucket, Objects = batch.Select(x => new KeyVersion { Key = x }).ToList(), Quiet = true }, ct); token = page.IsTruncated == true ? page.NextContinuationToken : null; } while (token is not null); }
     public async Task<bool> ExistsAsync(string key, CancellationToken ct)
@@ -111,5 +117,4 @@ public sealed class S3ObjectStorage : IObjectStorage, IPresignedUploadStorage, I
         return items;
     }
     private static string NormalizeEtag(string value) => value.Trim().Trim('"');
-    private sealed class DeleteOnDisposeStream(Stream inner, string path) : Stream { public override bool CanRead => inner.CanRead; public override bool CanSeek => inner.CanSeek; public override bool CanWrite => inner.CanWrite; public override long Length => inner.Length; public override long Position { get => inner.Position; set => inner.Position = value; } public override void Flush() => inner.Flush(); public override Task FlushAsync(CancellationToken ct) => inner.FlushAsync(ct); public override int Read(byte[] buffer,int offset,int count)=>inner.Read(buffer,offset,count); public override int Read(Span<byte> buffer)=>inner.Read(buffer); public override Task<int> ReadAsync(byte[] b,int o,int c,CancellationToken ct)=>inner.ReadAsync(b,o,c,ct); public override ValueTask<int> ReadAsync(Memory<byte> b,CancellationToken ct=default)=>inner.ReadAsync(b,ct); public override long Seek(long o,SeekOrigin so)=>inner.Seek(o,so); public override void SetLength(long v)=>inner.SetLength(v); public override void Write(byte[] b,int o,int c)=>inner.Write(b,o,c); protected override void Dispose(bool disposing){if(disposing)inner.Dispose();try{File.Delete(path);}catch{}base.Dispose(disposing);} }
 }

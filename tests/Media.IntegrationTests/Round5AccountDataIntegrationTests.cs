@@ -100,7 +100,9 @@ public sealed class Round5AccountDataIntegrationTests
             var job = await db.EraseJobs.SingleAsync(x => x.TenantId == tenant); Assert.Equal(AccountJobStatus.Pending, job.Status); Assert.True(job.FailedKeyCount > 0);
         }
         factory.Storage.FailDeletes = false;
+        await using (var retryScope = factory.Services.CreateAsyncScope()) { var retryDb = retryScope.ServiceProvider.GetRequiredService<MediaDb>(); await retryDb.EraseJobs.Where(x => x.TenantId == tenant).ExecuteUpdateAsync(x => x.SetProperty(j => j.LeaseUntil, (DateTimeOffset?)null)); }
         await RunAccountWorkerAsync(factory, tenant, j => j.Status == AccountJobStatus.Completed);
+        await using (var eventScope = factory.Services.CreateAsyncScope()) { var erased = await eventScope.ServiceProvider.GetRequiredService<MediaDb>().OutboxEvents.SingleAsync(x => x.EventType == "erase-completed" && x.TenantId == tenant); Assert.Contains("\"status\":\"Completed\"", erased.PayloadJson); }
         await using var check = factory.Services.CreateAsyncScope();
         var checkDb = check.ServiceProvider.GetRequiredService<MediaDb>();
         Assert.False(await checkDb.MediaAssets.AnyAsync(x => x.Id == id));
@@ -122,6 +124,7 @@ public sealed class Round5AccountDataIntegrationTests
         using var response = await SendJsonAsync(client, HttpMethod.Post, "/api/v1/media/export", new { uploadedBy = "alice", mediaType = (int)MediaType.Document, entityType = "post", entityId = "42" }, Token(tenant, "admin", ["export"]));
         Assert.True(response.StatusCode == HttpStatusCode.Accepted, await response.Content.ReadAsStringAsync()); var id = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
         await RunAccountWorkerAsync(factory, tenant, j => j.Status == AccountJobStatus.Completed && j.Id == id);
+        await using (var readyScope = factory.Services.CreateAsyncScope()) { var ready = await readyScope.ServiceProvider.GetRequiredService<MediaDb>().OutboxEvents.SingleAsync(x => x.EventType == "export-ready" && x.TenantId == tenant); Assert.Contains(id.ToString(), ready.PayloadJson); }
         await using var scope2 = factory.Services.CreateAsyncScope();
         var db2 = scope2.ServiceProvider.GetRequiredService<MediaDb>(); var job = await db2.ExportJobs.SingleAsync(x => x.Id == id); Assert.Equal(1, job.FileCount); Assert.Equal(0, job.ExcludedCount);
         var storage = scope2.ServiceProvider.GetRequiredService<IObjectStorage>(); await using var zipStream = await storage.OpenReadAsync(job.StorageKey!, default); using var zip = new ZipArchive(zipStream, ZipArchiveMode.Read);
@@ -139,7 +142,7 @@ public sealed class Round5AccountDataIntegrationTests
         using var create = await SendJsonAsync(client, HttpMethod.Post, "/api/v1/media/export", new { }, Token(tenant, "owner", ["export"])); Assert.Equal(HttpStatusCode.Accepted, create.StatusCode);
         using (var duplicate = await SendJsonAsync(client, HttpMethod.Post, "/api/v1/media/export", new { }, Token(tenant, "owner", ["export"]))) Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
         var id = (await create.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid(); using (var foreign = await SendAsync(client, HttpMethod.Get, $"/api/v1/media/export/{id}", Token(tenant + "-other", "owner", ["export"]))) Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
-        await RunAccountWorkerAsync(factory, tenant, j => j.Id == id && j.Status == AccountJobStatus.Failed); await using var scope = factory.Services.CreateAsyncScope(); Assert.Equal("export_limits_exceeded", (await scope.ServiceProvider.GetRequiredService<MediaDb>().ExportJobs.SingleAsync(x => x.Id == id)).LastError);
+        await RunAccountWorkerAsync(factory, tenant, j => j.Id == id && j.Status == AccountJobStatus.Failed); await using var scope = factory.Services.CreateAsyncScope(); Assert.Equal("export_limits_exceeded", (await scope.ServiceProvider.GetRequiredService<MediaDb>().ExportJobs.SingleAsync(x => x.Id == id)).LastError); Assert.True(await scope.ServiceProvider.GetRequiredService<MediaDb>().OutboxEvents.AnyAsync(x => x.EventType == "export-failed" && x.TenantId == tenant && x.PayloadJson.Contains("export_limits_exceeded")));
         _ = first;
     }
 

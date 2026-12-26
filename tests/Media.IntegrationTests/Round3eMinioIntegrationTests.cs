@@ -158,8 +158,8 @@ public sealed class Round3eMinioIntegrationTests
         var upload = await InitiateAsync(client, ownerToken, 17L * 1024 * 1024, "video/mp4");
         var data = Enumerable.Repeat((byte)0, 17 * 1024 * 1024).ToArray(); var parts = await PutPartsAsync(upload.Parts, data, upload.PartSizeBytes);
         var otherToken = Token("video/mp4", 64L * 1024 * 1024, ["upload"], "round3e-other");
-        using (var complete = await PostJsonAsync(client, upload.CompleteUrl, otherToken, new MultipartCompleteRequest(parts))) Assert.Equal(HttpStatusCode.Forbidden, complete.StatusCode);
-        using (var abort = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/media/uploads/{upload.SessionId}/presigned/abort")) { abort.Headers.Authorization = new AuthenticationHeaderValue("Bearer", otherToken); using var response = await client.SendAsync(abort); Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode); }
+        using (var complete = await PostJsonAsync(client, upload.CompleteUrl, otherToken, new MultipartCompleteRequest(parts))) Assert.Equal(HttpStatusCode.NotFound, complete.StatusCode);
+        using (var abort = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/media/uploads/{upload.SessionId}/presigned/abort")) { abort.Headers.Authorization = new AuthenticationHeaderValue("Bearer", otherToken); using var response = await client.SendAsync(abort); Assert.Equal(HttpStatusCode.NotFound, response.StatusCode); }
         using (var ownerAbort = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/media/uploads/{upload.SessionId}/presigned/abort")) { ownerAbort.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken); using var response = await client.SendAsync(ownerAbort); Assert.Equal(HttpStatusCode.NoContent, response.StatusCode); }
         Assert.DoesNotContain(await ListMultipartAsync(factory), x => x.UploadId == upload.MultipartUploadId);
     }

@@ -36,6 +36,7 @@ public sealed class ProcessingWorker(IServiceScopeFactory scopes, IObjectStorage
                             db.MediaAuditLogs.Add(new MediaAuditLog { OwnerId = asset.OwnerId, TenantId = asset.TenantId, Action = "moderation_blocked", MediaAssetId = asset.Id, DetailsJson = $"{{\"source\":\"hash_list\",\"reasonCode\":\"{knownHash.ReasonCode}\"}}" });
                             var hashPayload = $"{{\"id\":\"{asset.Id}\",\"reasonCode\":\"{knownHash.ReasonCode}\"}}";
                             if (!await db.OutboxEvents.AnyAsync(x => x.EventType == "media-blocked" && x.PayloadJson == hashPayload, stoppingToken)) db.OutboxEvents.Add(new OutboxEvent { EventType = "media-blocked", TenantId = asset.TenantId, PayloadJson = hashPayload });
+                            CdnPurge.Enqueue(db, asset.TenantId, asset.Id);
                             await db.SaveChangesAsync(stoppingToken);
                             continue;
                         }
@@ -295,7 +296,7 @@ public sealed class OutboxDispatcher(IServiceScopeFactory scopes, HttpClient cli
                     var db = scope.ServiceProvider.GetRequiredService<MediaDb>();
                     await using var claimTransaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
                     var claimNow = DateTimeOffset.UtcNow;
-                    var events = await db.OutboxEvents.FromSqlInterpolated($"SELECT * FROM \"OutboxEvents\" WHERE \"Delivered\" = FALSE AND \"DeadLetter\" = FALSE AND (\"DeliveryClaimed\" = FALSE OR \"NextAttemptAt\" IS NULL OR \"NextAttemptAt\" <= {claimNow}) ORDER BY \"CreatedAt\" LIMIT 20 FOR UPDATE SKIP LOCKED").ToListAsync(ct);
+                    var events = await db.OutboxEvents.FromSqlInterpolated($"SELECT * FROM \"OutboxEvents\" WHERE \"Delivered\" = FALSE AND \"DeadLetter\" = FALSE AND \"EventType\" <> 'cdn-purge' AND (\"DeliveryClaimed\" = FALSE OR \"NextAttemptAt\" IS NULL OR \"NextAttemptAt\" <= {claimNow}) ORDER BY \"CreatedAt\" LIMIT 20 FOR UPDATE SKIP LOCKED").ToListAsync(ct);
                     foreach (var item in events) { item.DeliveryClaimed = true; item.NextAttemptAt = claimNow.AddMinutes(5); }
                     await db.SaveChangesAsync(ct); await claimTransaction.CommitAsync(ct);
                     foreach (var item in events)

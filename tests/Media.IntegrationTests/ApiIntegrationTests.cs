@@ -110,7 +110,7 @@ public sealed class ApiIntegrationTests : IClassFixture<MediaApiFactory>
     public async Task Missing_malformed_and_unconfigured_authentication_never_return_500()
     {
         using var missing = await client.GetAsync("/api/v1/media");
-        Assert.Equal(HttpStatusCode.Forbidden, missing.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, missing.StatusCode);
         using var malformed = await SendAsync(HttpMethod.Get, "/api/v1/media", "not-a-jwt");
         Assert.Equal(HttpStatusCode.Unauthorized, malformed.StatusCode);
     }
@@ -590,6 +590,7 @@ public sealed class ApiIntegrationTests : IClassFixture<MediaApiFactory>
             ["Media:Auth:UploadTokenSigningKey"] = "production-upload-signing-key-32-characters",
             ["Media:Auth:Issuer"] = "production-issuer",
             ["Media:Auth:Audience"] = "production-audience",
+            ["Media:Auth:TenantIdPattern"] = "mabiz-strict",
             ["Delivery:SigningSecret"] = "production-delivery-signing-secret-32-characters",
             ["Metrics:AccessKey"] = "production-metrics-access-key-32-characters",
             ["Storage:Provider"] = "local"

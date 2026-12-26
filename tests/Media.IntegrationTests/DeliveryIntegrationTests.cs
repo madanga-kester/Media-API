@@ -66,7 +66,7 @@ public sealed class DeliveryIntegrationTests : IClassFixture<MediaApiFactory>
         positive.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var publicResponse = await client.SendAsync(positive);
         Assert.Equal(HttpStatusCode.OK, publicResponse.StatusCode);
-        Assert.Equal("public, max-age=31536000, immutable", publicResponse.Headers.CacheControl?.ToString());
+        Assert.Equal("public, max-age=86400", publicResponse.Headers.CacheControl?.ToString());
 
         using var expired = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/media/download/{id}/original?expires={DateTimeOffset.UtcNow.AddMinutes(-1).ToUnixTimeSeconds()}&signature={signature}");
         expired.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);

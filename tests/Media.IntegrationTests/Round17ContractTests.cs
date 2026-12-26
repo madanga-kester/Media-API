@@ -89,7 +89,7 @@ public sealed class Round17ContractTests : IClassFixture<MediaApiFactory>
         foreach (var path in document.GetProperty("paths").EnumerateObject())
             foreach (var operation in path.Value.EnumerateObject())
             {
-                operations++;
+                if (operation.Name != "head") operations++;
                 Assert.True(operation.Value.TryGetProperty("x-required-scopes", out _), operation.Name + " " + path.Name);
                 foreach (var response in operation.Value.GetProperty("responses").EnumerateObject())
                     Assert.True(response.Value.GetProperty("headers").TryGetProperty("X-Correlation-Id", out _), operation.Name + " " + path.Name);

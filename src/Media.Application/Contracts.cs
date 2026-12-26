@@ -53,10 +53,10 @@ public sealed class QuotaPolicyOptions { public long DefaultMaxBytes { get; set;
 public sealed class ModerationUploadOptions { public bool HoldNewUploads { get; set; } }
 public sealed record EraseRequest(string Target, string? UploadedBy, string Confirm, int? GraceDays, string? Reason, bool DryRun = false);
 public sealed record ExportRequest(string? UploadedBy, DateTimeOffset? CreatedFrom, DateTimeOffset? CreatedTo, MediaType? MediaType, string? EntityType, string? EntityId);
-public sealed record AccountJobDto(Guid Id, AccountJobStatus Status, int AssetCount, int DeletedAssetCount, long DeletedBytes, int FileCount, int ExcludedCount, long TotalBytes, long ExportBytes, DateTimeOffset? GraceUntil, DateTimeOffset? ExpiresAt, string? Error);
+public sealed record AccountJobDto(Guid Id, AccountJobStatus Status, int AssetCount, int DeletedAssetCount, long DeletedBytes, int FileCount, int ExcludedCount, long TotalBytes, long ExportBytes, DateTimeOffset? GraceUntil, DateTimeOffset? ExpiresAt, string? ErrorCode);
 public sealed record ExportDownloadDto(string Url, DateTimeOffset ExpiresAt);
-public sealed class EraseOptions { public int DefaultGraceDays { get; set; } public int MaxGraceDays { get; set; } = 90; public int PollSeconds { get; set; } = 5; }
-public sealed class ExportOptions { public long MaxBytes { get; set; } = 5000000000; public int MaxFiles { get; set; } = 100000; public int LinkTtlMinutes { get; set; } = 60; public int RetentionDays { get; set; } = 7; public int PollSeconds { get; set; } = 5; }
+public sealed class EraseOptions { public int DefaultGraceDays { get; set; } public int MaxGraceDays { get; set; } = 90; public int PollSeconds { get; set; } = 5; public int MaxAttempts { get; set; } = 5; public int RetryDelayMinutes { get; set; } = 5; }
+public sealed class ExportOptions { public long MaxBytes { get; set; } = 5000000000; public int MaxFiles { get; set; } = 100000; public int LinkTtlMinutes { get; set; } = 60; public int RetentionDays { get; set; } = 7; public int PollSeconds { get; set; } = 5; public int MaxAttempts { get; set; } = 3; public int LeaseMinutes { get; set; } = 15; }
 public sealed class MediaExpiryOptions { public int MaxDays { get; set; } = 30; public int PollSeconds { get; set; } = 30; }
 public sealed class PendingUploadsOptions { public int Hours { get; set; } = 0; public int MaxHours { get; set; } = 720; }
 public sealed record ConfirmMediaRequest(IReadOnlyList<Guid> Ids, int? ExpiresInHours = null);

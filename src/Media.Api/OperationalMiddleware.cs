@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Media.Infrastructure;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 
@@ -46,7 +47,7 @@ public sealed class OperationalMiddleware(RequestDelegate next, ILogger<Operatio
         if (context.Request.ContentLength is long length && length > maxBody)
         {
             context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
-            await context.Response.WriteAsJsonAsync(new { error = "request_too_large" });
+            await ErrorBodies.WriteAsync(context, "request_too_large");
             metrics.Record(Route(context), context.Response.StatusCode, 0);
             return;
         }

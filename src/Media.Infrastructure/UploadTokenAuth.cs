@@ -18,6 +18,7 @@ public sealed class UploadAuthOptions
     public string? UploadTokenSigningKey { get; set; }
     public string? PreviousUploadTokenSigningKey { get; set; }
     public string TenantIdPattern { get; set; } = "permissive-ascii";
+    public string ServiceSubjects { get; set; } = "service";
     public string? Issuer { get; set; }
     public string? Audience { get; set; }
     public int MaxSessionsPerToken { get; set; } = 1;
@@ -169,6 +170,7 @@ public sealed class UploadTokenIdentity : IRequestIdentity, IUploadTokenContext
             if (country is not null && (country.Length != 2 || country.Any(ch => ch is < 'A' or > 'Z'))) country = null;
             int? age = int.TryParse(jwt.Claims.FirstOrDefault(x => x.Type == "viewerAge")?.Value, out var parsedAge) && parsedAge >= 0 && parsedAge <= 130 ? parsedAge : null;
             var pendingHours = int.TryParse(jwt.Claims.FirstOrDefault(x => x.Type == "pendingHours")?.Value, out var ph) && ph >= 0 ? ph : (int?)null;
+            if (!SubjectIsValid(sub, options)) { logger.LogWarning("upload_token_rejected reason=subject"); return false; }
             if (!TenantIsValid(biz, options)) { logger.LogWarning("upload_token_rejected reason=tenant"); return false; }
             claims = new TokenClaims(sub, biz, jti, DateTimeOffset.FromUnixTimeSeconds(expires), scopes, types, maxBytes, country, age, pendingHours);
             return true;
@@ -222,9 +224,19 @@ public sealed class UploadTokenIdentity : IRequestIdentity, IUploadTokenContext
     }
 
     private sealed record TokenClaims(string Subject, string Business, string Jti, DateTimeOffset ExpiresAt, IReadOnlySet<string> Scopes, IReadOnlySet<string> Types, long MaxBytes, string? ViewerCountry, int? ViewerAge, int? PendingHours);
+    public const string StrictPattern = "mabiz-strict";
+    private static readonly System.Text.RegularExpressions.Regex StrictTenant = new("^(biz|usr)_[0-9a-f]{32}\\z", System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.Compiled);
+    private static readonly System.Text.RegularExpressions.Regex StrictUser = new("^usr_[0-9a-f]{32}\\z", System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.Compiled);
+    private static bool SubjectIsValid(string subject, UploadAuthOptions options)
+    {
+        if (!options.TenantIdPattern.Equals(StrictPattern, StringComparison.OrdinalIgnoreCase)) return true;
+        if (options.ServiceSubjects.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(subject, StringComparer.Ordinal)) return true;
+        return StrictUser.IsMatch(subject);
+    }
     private static bool TenantIsValid(string value, UploadAuthOptions options)
     {
         if (string.IsNullOrWhiteSpace(value) || value.Length > 128 || value.Any(c => c < 0x20 || c > 0x7e || char.IsWhiteSpace(c))) return false;
+        if (options.TenantIdPattern.Equals(StrictPattern, StringComparison.OrdinalIgnoreCase)) return StrictTenant.IsMatch(value);
         return options.TenantIdPattern.Equals("business-user", StringComparison.OrdinalIgnoreCase)
             ? System.Text.RegularExpressions.Regex.IsMatch(value, "^[bu]:[A-Za-z0-9_-]+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant)
             : true;

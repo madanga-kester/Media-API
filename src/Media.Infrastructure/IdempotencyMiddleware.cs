@@ -22,7 +22,7 @@ public sealed class IdempotencyMiddleware(RequestDelegate next)
         if (key.Length > 128 || key.Any(c => c < 0x21 || c > 0x7e))
         {
             context.Response.StatusCode = StatusCodes.Status400BadRequest;
-            await context.Response.WriteAsJsonAsync(new { error = "invalid_idempotency_key" });
+            await ErrorBodies.WriteAsync(context, "invalid_idempotency_key");
             return;
         }
 
@@ -41,7 +41,7 @@ public sealed class IdempotencyMiddleware(RequestDelegate next)
             if (!string.Equals(record.RequestHash, requestHash, StringComparison.Ordinal))
             {
                 context.Response.StatusCode = StatusCodes.Status409Conflict;
-                await context.Response.WriteAsJsonAsync(new { error = "idempotency_key_reused" });
+                await ErrorBodies.WriteAsync(context, "idempotency_key_reused");
                 return;
             }
             if (record.State == "completed" && record.ExpiresAt > now && record.StatusCode is not null && record.ResponseBody is not null)
@@ -52,7 +52,7 @@ public sealed class IdempotencyMiddleware(RequestDelegate next)
             if (record.State == "processing" && record.LockedUntil > now)
             {
                 context.Response.StatusCode = StatusCodes.Status409Conflict;
-                await context.Response.WriteAsJsonAsync(new { error = "idempotency_request_in_progress" });
+                await ErrorBodies.WriteAsync(context, "idempotency_request_in_progress");
                 return;
             }
             db.IdempotencyRecords.Remove(record);
@@ -83,11 +83,11 @@ public sealed class IdempotencyMiddleware(RequestDelegate next)
             if (!string.Equals(winner.RequestHash, requestHash, StringComparison.Ordinal))
             {
                 context.Response.StatusCode = StatusCodes.Status409Conflict;
-                await context.Response.WriteAsJsonAsync(new { error = "idempotency_key_reused" });
+                await ErrorBodies.WriteAsync(context, "idempotency_key_reused");
                 return;
             }
             context.Response.StatusCode = StatusCodes.Status409Conflict;
-            await context.Response.WriteAsJsonAsync(new { error = "idempotency_request_in_progress" });
+            await ErrorBodies.WriteAsync(context, "idempotency_request_in_progress");
             return;
         }
 

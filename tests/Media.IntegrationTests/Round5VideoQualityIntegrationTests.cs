@@ -171,10 +171,10 @@ public sealed class Round5VideoQualityIntegrationTests : IClassFixture<MediaApiF
         using var notModified = await client.SendAsync(cached);
         Assert.Equal(HttpStatusCode.NotModified, notModified.StatusCode);
         using var low = await client.GetAsync($"/api/v1/media/{id}/hls/master.m3u8?quality=low");
-        Assert.Equal(HttpStatusCode.Forbidden, low.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, low.StatusCode);
         using var foreign = Request($"/api/v1/media/{id}/hls/master.m3u8?maxHeight=480", Token("r5-video-other", ["read"]));
         using var denied = await client.SendAsync(foreign);
-        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
     }
 
     [Fact]

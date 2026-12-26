@@ -8,6 +8,14 @@ public static class MabizMediaUploadTokenIssuer
 {
     public static readonly string[] AllScopes = ["read", "upload", "manage", "export", "erase", "moderate", "quota", "edit"];
 
+    public static readonly string[] AllowedTypes =
+    [
+        "image/jpeg", "image/png", "image/webp", "image/gif", "image/avif",
+        "video/mp4", "video/quicktime", "video/webm",
+        "audio/mpeg", "audio/mp4", "audio/aac", "audio/ogg", "audio/opus", "audio/wav", "audio/webm",
+        "application/pdf"
+    ];
+
     public static string Create(string userId, string tenantId, string signingKey, string issuer, string audience, long maxBytes, IEnumerable<string> mediaTypes, IEnumerable<string> scopes, TimeSpan? lifetime = null, int? pendingHours = null, string? viewerCountry = null, int? viewerAge = null)
     {
         if (signingKey.Length < 32) throw new ArgumentException("The media signing key must contain at least 32 characters.", nameof(signingKey));
@@ -31,5 +39,5 @@ public static class MabizMediaUploadTokenIssuer
         return new JwtSecurityTokenHandler().WriteToken(new JwtSecurityToken(issuer, audience, claims, now, now.Add(actualLifetime), credentials));
     }
 
-    public static string CreateServiceToken(string tenantId, IEnumerable<string> scopes, string signingKey, string issuer, string audience, TimeSpan? lifetime = null) => Create("service", tenantId, signingKey, issuer, audience, long.MaxValue, ["*/*"], scopes, lifetime ?? TimeSpan.FromSeconds(60));
+    public static string CreateServiceToken(string tenantId, IEnumerable<string> scopes, string signingKey, string issuer, string audience, TimeSpan? lifetime = null) => Create("service", tenantId, signingKey, issuer, audience, long.MaxValue, AllowedTypes, scopes, lifetime ?? TimeSpan.FromSeconds(60));
 }
