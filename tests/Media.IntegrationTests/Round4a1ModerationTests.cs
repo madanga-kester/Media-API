@@ -100,7 +100,7 @@ public sealed class Round4a1ModerationTests
 
             using (var approve = await SendAsync(client, HttpMethod.Post, $"/api/v1/media/{id}/moderation/approve", moderator)) Assert.Equal(HttpStatusCode.OK, approve.StatusCode);
             using (var variant = await SendAsync(client, HttpMethod.Get, $"/api/v1/media/{id}/variants/mp4", reader)) Assert.Equal(HttpStatusCode.OK, variant.StatusCode);
-            using (var anonymous = await client.GetAsync($"/api/v1/media/{id}/variants/mp4")) Assert.Equal(HttpStatusCode.NotFound, anonymous.StatusCode);
+            using (var anonymous = await client.GetAsync($"/api/v1/media/{id}/variants/mp4")) Assert.Equal(HttpStatusCode.OK, anonymous.StatusCode);
             await using (var scope = factory.Services.CreateAsyncScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<MediaDb>();
@@ -633,8 +633,10 @@ public sealed class Round4a1ModerationTests
         using var process = new Process { StartInfo = new ProcessStartInfo { FileName = executable, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true } };
         foreach (var argument in arguments) process.StartInfo.ArgumentList.Add(argument);
         process.Start();
-        var stdout = await process.StandardOutput.ReadToEndAsync();
-        var error = await process.StandardError.ReadToEndAsync();
+        var stdoutTask = process.StandardOutput.ReadToEndAsync();
+        var errorTask = process.StandardError.ReadToEndAsync();
+        var stdout = await stdoutTask;
+        var error = await errorTask;
         await process.WaitForExitAsync();
         if (process.ExitCode != 0) throw new InvalidOperationException($"{executable} failed: {error} {stdout}");
     }

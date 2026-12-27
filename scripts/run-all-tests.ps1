@@ -50,7 +50,7 @@ try {
     Start-Sleep -Seconds 5
 
     Write-Host 'Running the tests. Do not close this window.'
-    $testArgs = @('test', '--nologo', '--logger', 'console;verbosity=minimal')
+    $testArgs = @('test', '--nologo', '--logger', 'console;verbosity=normal', '--blame-hang-timeout', '5m', '--blame-hang-dump-type', 'none')
     if ($Filter) { $testArgs += @('--filter', $Filter) }
     $previousPreference = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'

@@ -17,7 +17,7 @@ using Xunit;
 
 public sealed class Round3aIntegrationTests
 {
-    [Fact]
+    [UnixFact]
     public async Task Real_worker_processes_landscape_and_portrait_videos_with_valid_hls_and_fallbacks()
     {
         using var factory = new Round3cLandscapePortraitFactory();
@@ -74,7 +74,7 @@ public sealed class Round3aIntegrationTests
         finally { try { Directory.Delete(root, true); } catch { } }
     }
 
-    [Fact]
+    [UnixFact]
     public async Task Real_worker_processes_image_into_bounded_decodable_webp_variants_with_stable_placeholder()
     {
         using var factory = new ManualWorkerFactory();
@@ -113,7 +113,7 @@ public sealed class Round3aIntegrationTests
         finally { try { Directory.Delete(root, true); } catch { } }
     }
 
-    [Fact]
+    [UnixFact]
     public async Task BlurHash_decoded_average_matches_dominant_color_for_five_distinct_images()
     {
         using var factory = new ManualWorkerFactory();
@@ -149,7 +149,7 @@ public sealed class Round3aIntegrationTests
         finally { try { Directory.Delete(root, true); } catch { } }
     }
 
-    [Fact]
+    [UnixFact]
     public async Task Ffmpeg_decoded_avif_is_processed_into_metadata_free_webp_variants()
     {
         using var factory = new ManualWorkerFactory();
@@ -190,7 +190,7 @@ public sealed class Round3aIntegrationTests
         finally { try { Directory.Delete(root, true); } catch { } }
     }
 
-    [Fact]
+    [UnixFact]
     public async Task Rotated_jpeg_converted_to_avif_preserves_the_expected_visual_orientation()
     {
         using var factory = new ManualWorkerFactory();
@@ -230,7 +230,7 @@ public sealed class Round3aIntegrationTests
         var result = new byte[jpeg.Length + payload.Length + 4]; jpeg.AsSpan(0, 2).CopyTo(result); result[2] = 0xff; result[3] = 0xe1; result[4] = 0; result[5] = (byte)(payload.Length + 2); payload.CopyTo(result.AsSpan(6)); jpeg.AsSpan(2).CopyTo(result.AsSpan(6 + payload.Length)); return result;
     }
 
-    [Fact]
+    [UnixFact]
     public async Task Two_workers_never_run_the_same_video_stage_concurrently()
     {
         var root = Path.Combine(Path.GetTempPath(), "mabiz-round3d-stage-lock-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(root);
@@ -259,7 +259,7 @@ public sealed class Round3aIntegrationTests
         finally { try { Directory.Delete(root, true); } catch { } }
     }
 
-    [Fact]
+    [UnixFact]
     public async Task Hls_stage_retry_does_not_repeat_completed_mp4_stage()
     {
         var root = Path.Combine(Path.GetTempPath(), "mabiz-round3d-hls-retry-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(root);
@@ -277,7 +277,7 @@ public sealed class Round3aIntegrationTests
         finally { try { Directory.Delete(root, true); } catch { } }
     }
 
-    [Fact]
+    [UnixFact]
     public async Task Poster_stage_retry_reuses_completed_transcode_and_hls_outputs()
     {
         var root = Path.Combine(Path.GetTempPath(), "mabiz-round3d-poster-retry-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(root);
@@ -323,7 +323,7 @@ public sealed class Round3aIntegrationTests
         finally { try { Directory.Delete(root, true); } catch { } }
     }
 
-    [Fact]
+    [UnixFact]
     public async Task Cancelling_in_flight_video_processing_kills_ffmpeg_and_leaves_job_retryable()
     {
         using var factory = new ManualWorkerFactory();
@@ -356,7 +356,7 @@ public sealed class Round3aIntegrationTests
         finally { try { Directory.Delete(root, true); } catch { } }
     }
 
-    [Fact]
+    [UnixFact]
     public async Task Temporary_video_processing_directories_are_removed_after_worker_success()
     {
         using var factory = new ManualWorkerFactory();
@@ -373,7 +373,7 @@ public sealed class Round3aIntegrationTests
         finally { try { Directory.Delete(root, true); } catch { } }
     }
 
-    [Fact]
+    [UnixFact]
     public async Task Six_queued_videos_never_exceed_two_ffmpeg_processes_and_all_finish()
     {
         using var factory = new Round3cProcessingFactory();
@@ -409,11 +409,11 @@ public sealed class Round3aIntegrationTests
 
     static async Task<int> CountPgrepAsync(string processName)
     {
-        using var process = new Process { StartInfo = new ProcessStartInfo { FileName = "pgrep", RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false } };
-        process.StartInfo.ArgumentList.Add("-x"); process.StartInfo.ArgumentList.Add(processName); process.Start(); var output = await process.StandardOutput.ReadToEndAsync(); await process.WaitForExitAsync(); return process.ExitCode == 0 ? output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Length : 0;
+       return await Task.FromResult(Process.GetProcessesByName(processName).Length);
+   
     }
 
-    [Fact]
+    [UnixFact]
     public async Task Worker_ffprobe_limit_rejects_completed_upload_before_transcode_and_releases_quota()
     {
         using var factory = new Round3cWorkerPolicyFactory();
@@ -440,7 +440,7 @@ public sealed class Round3aIntegrationTests
         finally { try { Directory.Delete(root, true); } catch { } }
     }
 
-    [Fact]
+    [UnixFact]
     public async Task Processing_timeout_kills_ffmpeg_processes_records_one_failed_event_and_cleans_temporary_files()
     {
         using var factory = new Round3cTimeoutFactory();
@@ -457,7 +457,7 @@ public sealed class Round3aIntegrationTests
         finally { try { Directory.Delete(root, true); } catch { } }
     }
 
-    [Fact]
+    [UnixFact]
     public async Task Truncated_video_fails_without_completing_processing()
     {
         using var factory = new ManualWorkerFactory();
@@ -570,7 +570,7 @@ public sealed class Round3aIntegrationTests
     {
         using var process = new Process { StartInfo = new ProcessStartInfo { FileName = executable, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true } };
         foreach (var arg in args) process.StartInfo.ArgumentList.Add(arg);
-        process.Start(); var output = await process.StandardOutput.ReadToEndAsync(); var error = await process.StandardError.ReadToEndAsync(); await process.WaitForExitAsync();
+        process.Start(); var outputTask = process.StandardOutput.ReadToEndAsync(); var errorTask = process.StandardError.ReadToEndAsync(); var output = await outputTask; var error = await errorTask; await process.WaitForExitAsync();
         if (process.ExitCode != 0) throw new InvalidOperationException($"{executable} failed: {error}");
         return output;
     }
@@ -624,5 +624,12 @@ public sealed class Round3cLandscapePortraitFactory : ManualWorkerFactory
     {
         base.ConfigureWebHost(builder);
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?> { ["Processing:Video:MaxHeight"] = "1920" }));
+    }
+}
+public sealed class UnixFactAttribute : Xunit.FactAttribute
+{
+    public UnixFactAttribute()
+    {
+        if (OperatingSystem.IsWindows()) Skip = "Needs bash, so it runs on Linux or macOS only.";
     }
 }

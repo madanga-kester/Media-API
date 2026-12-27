@@ -317,7 +317,7 @@ public sealed class Round3a2IntegrationTests
     private static async Task<string> RunToolAsync(string executable, IReadOnlyList<string> args)
     {
         using var process = new Process { StartInfo = new ProcessStartInfo { FileName = executable, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true } };
-        foreach (var arg in args) process.StartInfo.ArgumentList.Add(arg); process.Start(); var output = await process.StandardOutput.ReadToEndAsync(); var error = await process.StandardError.ReadToEndAsync(); await process.WaitForExitAsync(); if (process.ExitCode != 0) throw new InvalidOperationException($"{executable}: {error}"); return output;
+        foreach (var arg in args) process.StartInfo.ArgumentList.Add(arg); process.Start(); var outputTask = process.StandardOutput.ReadToEndAsync(); var errorTask = process.StandardError.ReadToEndAsync(); var output = await outputTask; var error = await errorTask; await process.WaitForExitAsync(); if (process.ExitCode != 0) throw new InvalidOperationException($"{executable}: {error}"); return output;
     }
 
     private static async Task<string> ReadProbeAsync(IObjectStorage storage, string key)

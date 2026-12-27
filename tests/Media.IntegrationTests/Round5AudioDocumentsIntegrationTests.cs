@@ -227,7 +227,12 @@ public sealed class Round5AudioDocumentsIntegrationTests : IClassFixture<Round5A
         return output.ToArray();
     }
 
-    private static bool ToolExists(string name) { using var process = Process.Start(new ProcessStartInfo { FileName = "sh", ArgumentList = { "-c", "command -v " + name }, UseShellExecute = false }); process?.WaitForExit(); return process?.ExitCode == 0; }
+    private static bool ToolExists(string name)
+    {
+        var fileName = OperatingSystem.IsWindows() ? name + ".exe" : name;
+        var folders = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+        return folders.Any(folder => File.Exists(Path.Combine(folder.Trim('"'), fileName)));
+    }
     private static string SignedPath(Guid id, string name) { var expires = DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeSeconds(); var path = $"/api/v1/media/download/{id}/{name}"; return $"{path}?expires={expires}&signature={Sign(path + "|" + expires)}"; }
     private static async Task<HttpResponseMessage> GetSignedAsync(HttpClient client, string path) { using var request = new HttpRequestMessage(HttpMethod.Get, path); var tenant = path.Contains("r5-document-range", StringComparison.Ordinal) ? "r5-document-range" : "r5-pdf-delivery"; request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token(tenant, ["read"])); return await client.SendAsync(request); }
     private static string Sign(string value) => Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(Secret), Encoding.UTF8.GetBytes(value))).ToLowerInvariant();

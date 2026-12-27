@@ -246,8 +246,10 @@ public sealed class Round11EditRenderIntegrationTests : IClassFixture<MediaApiFa
         using var process = new Process { StartInfo = new ProcessStartInfo { FileName = file, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true } };
         foreach (var arg in args) process.StartInfo.ArgumentList.Add(arg);
         Assert.True(process.Start());
-        var stdout = await process.StandardOutput.ReadToEndAsync();
-        var stderr = await process.StandardError.ReadToEndAsync();
+        var stdoutTask = process.StandardOutput.ReadToEndAsync();
+        var stderrTask = process.StandardError.ReadToEndAsync();
+        var stdout = await stdoutTask;
+        var stderr = await stderrTask;
         await process.WaitForExitAsync();
         Assert.True(process.ExitCode == 0, stderr);
         return stdout;

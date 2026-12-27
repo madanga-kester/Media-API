@@ -11,4 +11,8 @@ $env:Media__Auth__Issuer = "mabiz-api"
 $env:Media__Auth__Audience = "mabiz-media"
 $env:Media__Auth__TenantIdPattern = "mabiz-strict"
 
+$env:ClamAV__Enabled = "true"
+$env:ClamAV__Host = "localhost"
+$env:ClamAV__Port = "13310"
+
 dotnet run --project src\Media.Api --launch-profile Media.Api

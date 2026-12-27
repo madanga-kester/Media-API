@@ -557,7 +557,8 @@ public sealed class ApiIntegrationTests : IClassFixture<MediaApiFactory>
             ["Storage__Provider"] = "local", ["Media__Auth__UploadTokenSigningKey"] = "round3g-production-upload-signing-key-at-least-32",
             ["Media__Auth__Issuer"] = "round3g-issuer", ["Media__Auth__Audience"] = "round3g-audience",
             ["Delivery__SigningSecret"] = "round3g-production-delivery-signing-secret-at-least-32",
-            ["Metrics__AccessKey"] = "round3g-production-metrics-access-key-at-least-32"
+            ["Metrics__AccessKey"] = "round3g-production-metrics-access-key-at-least-32",
+            ["Media__Auth__TenantIdPattern"] = "mabiz-strict"
         };
         var previous = settings.Keys.ToDictionary(key => key, Environment.GetEnvironmentVariable);
         try
@@ -565,7 +566,7 @@ public sealed class ApiIntegrationTests : IClassFixture<MediaApiFactory>
             foreach (var pair in settings) Environment.SetEnvironmentVariable(pair.Key, pair.Value);
             using var production = new Round3gProductionErrorFactory();
             using var productionClient = production.CreateClient();
-            var token = MabizMediaUploadTokenIssuer.Create("owner", "business", "round3g-production-upload-signing-key-at-least-32", "round3g-issuer", "round3g-audience", 1024, ["image/png"], ["read"]);
+            var token = MabizMediaUploadTokenIssuer.Create("service", "biz_0123456789abcdef0123456789abcdef", "round3g-production-upload-signing-key-at-least-32", "round3g-issuer", "round3g-audience", 1024, ["image/png"], ["read"]);
             using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/media?page=1&pageSize=10");
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             using var response = await productionClient.SendAsync(request);
