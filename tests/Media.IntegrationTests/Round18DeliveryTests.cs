@@ -309,7 +309,7 @@ public sealed class Round18DeliveryTests : IClassFixture<MediaApiFactory>
             var worker = new CdnPurgeWorker(factory.Services.GetRequiredService<IServiceScopeFactory>(), factory.Services.GetRequiredService<IObjectStorage>(), Options.Create(options), config, NullLogger<CdnPurgeWorker>.Instance);
 
             await worker.ProcessAsync(options, default);
-            var call = Assert.Single(captured.Where(x => x.Body.Contains(id.ToString())));
+            var call = Assert.Single(captured, x => x.Body.Contains(id.ToString()));
             Assert.Equal("/zones/zone1/purge_cache", call.Path);
             Assert.Equal("Bearer token-token-token-token-1", call.Auth);
             Assert.Contains($"https://cdn.example.com/api/v1/media/{id}/variants/640w", call.Body);

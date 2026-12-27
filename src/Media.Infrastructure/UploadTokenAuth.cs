@@ -79,6 +79,8 @@ public sealed class UploadTokenIdentity : IRequestIdentity, IUploadTokenContext
         this.logger = logger;
         var configuration = accessor.HttpContext?.RequestServices.GetService<Microsoft.Extensions.Configuration.IConfiguration>();
         RestrictionOnMissingClaims = configuration?["Restrictions:OnMissingClaims"] ?? "Deny";
+        var trustedHeader = configuration?["Restrictions:PublicCountryHeader"];
+        TrustedViewerCountry = !string.IsNullOrWhiteSpace(trustedHeader) ? accessor.HttpContext?.Request.Headers[trustedHeader].FirstOrDefault()?.Trim().ToUpperInvariant() : null;
         var key = options.UploadTokenSigningKey;
         var token = accessor.HttpContext?.Request.Headers.Authorization.ToString();
         if (string.IsNullOrWhiteSpace(key) || key.Length < 32 || token is null || !token.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) { logger.LogWarning("upload_token_identity_unconfigured key_length={KeyLength} bearer_header={HasBearerHeader}", key?.Length ?? 0, token?.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) == true); return; }
@@ -97,8 +99,9 @@ public sealed class UploadTokenIdentity : IRequestIdentity, IUploadTokenContext
         ViewerCountry = claims.ViewerCountry;
         ViewerAge = claims.ViewerAge;
         PendingHours = claims.PendingHours;
-        var trustedHeader = configuration?["Restrictions:PublicCountryHeader"];
-        TrustedViewerCountry = !string.IsNullOrWhiteSpace(trustedHeader) ? accessor.HttpContext?.Request.Headers[trustedHeader].FirstOrDefault()?.Trim().ToUpperInvariant() : null;
+       
+  
+       
         IsConfigured = true;
     }
 

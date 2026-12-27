@@ -645,7 +645,8 @@ public sealed class ApiIntegrationTests : IClassFixture<MediaApiFactory>
             ["Storage__Provider"] = "local", ["Media__Auth__UploadTokenSigningKey"] = "round3f-production-upload-signing-key-at-least-32",
             ["Media__Auth__Issuer"] = "integration-issuer", ["Media__Auth__Audience"] = "integration-audience",
             ["Delivery__SigningSecret"] = "round3f-production-delivery-signing-secret-at-least-32",
-            ["Metrics__AccessKey"] = "round3f-production-metrics-access-key-at-least-32"
+            ["Metrics__AccessKey"] = "round3f-production-metrics-access-key-at-least-32",
+            ["Media__Auth__TenantIdPattern"] = "mabiz-strict"
         };
         var old = values.Keys.ToDictionary(x => x, Environment.GetEnvironmentVariable);
         try

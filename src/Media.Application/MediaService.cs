@@ -35,7 +35,7 @@ public sealed class MediaService(MediaDb db, IObjectStorage storage, IMultipartU
         var ownerId = identity.OwnerId;
         var tenantId = identity.TenantId;
         if (ownerId is null || tenantId is null || !await auth.CanUploadAsync(ownerId, tenantId, ct)) throw new UnauthorizedAccessException();
-        if (token is not null && !await token.TryConsumeUploadSessionAsync(ct)) throw new UnauthorizedAccessException();
+        if (token is not null && !await token.TryConsumeUploadSessionAsync(ct)) throw new UnauthorizedAccessException("upload_token_session_limit");
 
         for (var attempt = 0; attempt < 4; attempt++)
         {

@@ -37,7 +37,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 });
 builder.Services.AddSingleton<OperationalMetrics>();
 var corsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
-builder.Services.AddCors(options => options.AddPolicy("configured-origins", policy => { if (corsOrigins.Length > 0) policy.WithOrigins(corsOrigins).AllowAnyHeader().AllowAnyMethod().WithExposedHeaders("Retry-After", "ETag", "Content-Range", "Accept-Ranges", "Location", "X-Correlation-Id", "Upload-Offset"); }));
+builder.Services.AddCors(options => options.AddPolicy("configured-origins", policy => { if (corsOrigins.Length > 0) CorsPolicies.Apply(policy, corsOrigins); }));
 builder.Services.AddHealthChecks().AddDbContextCheck<MediaDb>("database", tags: ["ready"]).AddCheck<StorageHealthCheck>("storage", tags: ["ready"]).AddCheck<StorageIdentityHealthCheck>("storage_identity", tags: ["ready"]).AddCheck<ClamAvHealthCheck>("clamav", tags: ["ready"]).AddCheck<FfmpegHealthCheck>("ffmpeg", tags: ["ready"]);
 builder.Services.AddEndpointsApiExplorer();
 
@@ -229,7 +229,7 @@ app.MapPost("/api/v1/media/uploads", async (CreateUploadRequest request, MediaSe
     if (ApiAuth.Require(identity, "upload") is { } denied) return denied;
     try { var session = await service.CreateUploadAsync(request, ct); return Results.Created($"/api/v1/media/uploads/{session.Id}", new { session.Id, session.ExpectedLength, session.Offset, session.Status, session.ExpiresAt }); }
     catch (QuotaExceededException) { return ApiErrors.Error(413, "quota_exceeded"); }
-    catch (UnauthorizedAccessException) { return ApiErrors.InsufficientScope("upload"); }
+    catch (UnauthorizedAccessException ex) { return ApiErrors.FromUnauthorized(ex, ApiErrors.InsufficientScope("upload")); }
     catch (InvalidOperationException) { return ApiErrors.BadRequest("invalid_upload_request"); }
 }).RequireRateLimiting("upload-session");
 
@@ -272,7 +272,7 @@ app.MapPost("/api/v1/media/uploads/presigned", async (PresignedUploadRequest req
         catch { try { await service.CancelAsync(session.Id, identity.OwnerId, identity.TenantId, CancellationToken.None); } catch { } throw; }
     }
     catch (QuotaExceededException) { return ApiErrors.Error(413, "quota_exceeded"); }
-    catch (UnauthorizedAccessException) { return ApiErrors.InsufficientScope("upload"); }
+    catch (UnauthorizedAccessException ex) { return ApiErrors.FromUnauthorized(ex, ApiErrors.InsufficientScope("upload")); }
     catch (NotSupportedException) { return ApiErrors.Error(501, "storage_operation_not_supported"); }
     catch (InvalidOperationException) { return ApiErrors.BadRequest("upload_not_ready"); }
 }).RequireRateLimiting("upload-session");
@@ -744,7 +744,7 @@ app.MapPost("/api/v1/media/{id:guid}/cover", async (Guid id, HttpRequest httpReq
         catch (MediaValidationException ex) { await CleanupStagedUploadAsync(); return ApiErrors.BadRequest(ex.Code); }
         catch (QuotaExceededException) { await CleanupStagedUploadAsync(); return ApiErrors.Error(413, "quota_exceeded"); }
         catch (InvalidOperationException) { await CleanupStagedUploadAsync(); return ApiErrors.BadRequest("custom_cover_rejected"); }
-        catch (UnauthorizedAccessException) { await CleanupStagedUploadAsync(); return ApiErrors.NotFound(); }
+        catch (UnauthorizedAccessException ex) { await CleanupStagedUploadAsync(); return ApiErrors.FromUnauthorized(ex, ApiErrors.NotFound()); }
     }
     else
     {
@@ -1102,7 +1102,7 @@ app.MapPost("/api/v1/businesses/{businessId:guid}/media", async (Guid businessId
         return Results.Created($"/api/v1/media/{saved.Id}", MapBusinessMedia(saved, config["Delivery:PublicBaseUrl"]));
     }
     catch (QuotaExceededException) { return ApiErrors.Error(413, "quota_exceeded"); }
-    catch (UnauthorizedAccessException) { return ApiErrors.NotFound(); }
+    catch (UnauthorizedAccessException ex) { return ApiErrors.FromUnauthorized(ex, ApiErrors.NotFound()); }
     catch (MediaValidationException ex) { return ApiErrors.BadRequest(ex.Code); }
     catch (InvalidOperationException ex) { return ApiErrors.UploadRejected(ex); }
 }).DisableAntiforgery();

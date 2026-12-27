@@ -39,7 +39,8 @@ public static class ApiErrors
         ["method_not_allowed"] = "The HTTP method is not allowed for this resource.",
         ["unsupported_media_type"] = "The request content type is not supported.",
         ["invalid_request"] = "The request is not valid.",
-        ["conflict"] = "The request conflicts with the current state of the resource."
+        ["conflict"] = "The request conflicts with the current state of the resource.",
+        ["upload_token_session_limit"] = "This access token has already started the maximum number of uploads. Request a new token."
     };
 
     public static string MessageFor(string code) => Messages.TryGetValue(code, out var message) ? message : char.ToUpperInvariant(code[0]) + code[1..].Replace('_', ' ') + ".";
@@ -66,6 +67,8 @@ public static class ApiErrors
         >= 500 => Error(status, "internal_error"),
         _ => Error(status, "request_failed")
     };
+
+    public static IResult FromUnauthorized(UnauthorizedAccessException ex, IResult fallback) => ex.Message == "upload_token_session_limit" ? Error(StatusCodes.Status403Forbidden, "upload_token_session_limit") : fallback;
 
     public static IResult UploadRejected(InvalidOperationException ex) => BadRequest(UploadCode(ex.Message));
 

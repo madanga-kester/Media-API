@@ -162,6 +162,65 @@ public sealed class Round5AccountDataIntegrationTests
     {
         var id = Guid.NewGuid(); var key = sharedKey ?? $"originals/r5/{id:N}.bin"; await using var scope = factory.Services.CreateAsyncScope(); var storage = scope.ServiceProvider.GetRequiredService<IObjectStorage>(); await storage.PutAsync(key, new MemoryStream(bytes), "application/octet-stream", default); var db = scope.ServiceProvider.GetRequiredService<MediaDb>(); db.MediaAssets.Add(new MediaAsset { Id = id, TenantId = tenant, OwnerId = owner, OriginalFileName = fileName, DetectedMimeType = "application/octet-stream", Extension = ".bin", FileSize = bytes.Length, MediaType = type, OriginalStorageKey = key, ProcessingStatus = ProcessingStatus.Completed, ModerationState = moderation, CreatedAt = created ?? DateTimeOffset.UtcNow }); await db.SaveChangesAsync(); return id;
     }
+    [Fact]
+    public async Task Erase_job_fails_with_a_fixed_code_after_the_attempt_limit()
+    {
+        var tenant = "r5-erase-limit-" + Guid.NewGuid().ToString("N");
+        using var factory = new Round5Factory(failDeletes: true);
+        var id = await SeedAsync(factory, tenant, "owner", [1, 2], "shared/r5-" + Guid.NewGuid().ToString("N"));
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MediaDb>();
+            db.StoreQuotas.Add(new StoreQuota { TenantId = tenant, MaxBytes = 1000, MaxFiles = 10, UsedBytes = 2, UsedFiles = 1 });
+            db.EraseJobs.Add(new EraseJob { TenantId = tenant, Target = "uploader", UploadedBy = "owner", GraceUntil = DateTimeOffset.UtcNow.AddSeconds(-1) });
+            var asset = await db.MediaAssets.SingleAsync(x => x.Id == id); asset.IsDeleted = true; asset.DeletedAt = DateTimeOffset.UtcNow;
+            await db.SaveChangesAsync();
+        }
+        for (var attempt = 1; attempt <= 5; attempt++)
+        {
+            var wanted = attempt;
+            await RunAccountWorkerAsync(factory, tenant, j => j.Attempts >= wanted);
+            await using var reset = factory.Services.CreateAsyncScope();
+            await reset.ServiceProvider.GetRequiredService<MediaDb>().EraseJobs.Where(x => x.TenantId == tenant && x.Status == AccountJobStatus.Pending).ExecuteUpdateAsync(x => x.SetProperty(j => j.LeaseUntil, (DateTimeOffset?)null));
+        }
+        await using var verify = factory.Services.CreateAsyncScope();
+        var verifyDb = verify.ServiceProvider.GetRequiredService<MediaDb>();
+        var job = await verifyDb.EraseJobs.SingleAsync(x => x.TenantId == tenant);
+        Assert.Equal(AccountJobStatus.Failed, job.Status);
+        Assert.Equal(5, job.Attempts);
+        Assert.Equal("erase_storage_delete_failed", job.LastError);
+        Assert.True(await verifyDb.OutboxEvents.AnyAsync(x => x.EventType == "erase-failed" && x.TenantId == tenant && x.PayloadJson.Contains("erase_storage_delete_failed")));
+    }
+
+    [Fact]
+    public async Task Export_job_left_running_by_a_stopped_worker_is_reclaimed_and_limited()
+    {
+        var reclaimTenant = "r5-export-reclaim-" + Guid.NewGuid().ToString("N");
+        var limitTenant = "r5-export-limit-" + Guid.NewGuid().ToString("N");
+        using var factory = new Round5Factory();
+        await SeedAsync(factory, reclaimTenant, "owner", [1, 2, 3], fileName: "a.txt", type: MediaType.Document);
+        Guid reclaimId, limitId;
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MediaDb>();
+            var reclaim = new ExportJob { TenantId = reclaimTenant, Status = AccountJobStatus.Running, LeaseUntil = DateTimeOffset.UtcNow.AddMinutes(-1), Attempts = 1, FiltersJson = "{}", ExpiresAt = DateTimeOffset.UtcNow.AddDays(7) };
+            var limit = new ExportJob { TenantId = limitTenant, Status = AccountJobStatus.Running, LeaseUntil = DateTimeOffset.UtcNow.AddMinutes(-1), Attempts = 3, FiltersJson = "{}", ExpiresAt = DateTimeOffset.UtcNow.AddDays(7) };
+            db.ExportJobs.AddRange(reclaim, limit);
+            await db.SaveChangesAsync();
+            reclaimId = reclaim.Id; limitId = limit.Id;
+        }
+        await RunAccountWorkerAsync(factory, reclaimTenant, j => j.Status == AccountJobStatus.Completed && j.Id == reclaimId);
+        await RunAccountWorkerAsync(factory, limitTenant, j => j.Status == AccountJobStatus.Failed && j.Id == limitId);
+        await using var verify = factory.Services.CreateAsyncScope();
+        var verifyDb = verify.ServiceProvider.GetRequiredService<MediaDb>();
+        var reclaimed = await verifyDb.ExportJobs.SingleAsync(x => x.Id == reclaimId);
+        Assert.Equal(AccountJobStatus.Completed, reclaimed.Status);
+        Assert.Equal(2, reclaimed.Attempts);
+        var limited = await verifyDb.ExportJobs.SingleAsync(x => x.Id == limitId);
+        Assert.Equal("export_attempts_exceeded", limited.LastError);
+        Assert.True(await verifyDb.OutboxEvents.AnyAsync(x => x.EventType == "export-failed" && x.TenantId == limitTenant && x.PayloadJson.Contains("export_attempts_exceeded")));
+    }
+
 
     private static async Task RunAccountWorkerAsync(Round5Factory factory, string tenant, Func<EraseJob, bool> done, bool waitForCleanup = false)
     {

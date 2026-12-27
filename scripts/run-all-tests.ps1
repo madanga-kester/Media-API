@@ -52,7 +52,14 @@ try {
     Write-Host 'Running the tests. Do not close this window.'
     $testArgs = @('test', '--nologo', '--logger', 'console;verbosity=minimal')
     if ($Filter) { $testArgs += @('--filter', $Filter) }
-    dotnet @testArgs 2>&1 | Tee-Object -FilePath 'test-results.log'
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        dotnet @testArgs 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath 'test-results.log'
+    }
+    finally {
+        $ErrorActionPreference = $previousPreference
+    }
     $exitCode = $LASTEXITCODE
 }
 finally {
