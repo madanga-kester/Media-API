@@ -489,3 +489,5 @@ $RECYCLE.BIN/
 **/Properties/launchSettings.json
 
 validation/
+
+src/Media.Api/data/
