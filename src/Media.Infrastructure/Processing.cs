@@ -317,7 +317,7 @@ public sealed class MediaProcessor(IObjectStorage storage, IOptions<ProcessingOp
         var result = new List<MediaVariant>();
         var seconds = Math.Clamp(processingOptions.Value.Video.SeekThumbSeconds, 1, 60);
         var sprite = Path.Combine(directory, "thumbs.jpg");
-        await RunAsync(options.Value.FfmpegPath, ["-y", "-i", input, "-vf", $"fps=1/{seconds},scale=160:-1,tile=10x10", "-frames:v", "1", sprite], directory, ct);
+        await RunAsync(options.Value.FfmpegPath, ["-y", "-i", input, "-vf", $"select='isnan(prev_selected_t)+gte(t-prev_selected_t,{seconds})',scale=160:-1,tile=10x10", "-frames:v", "1", sprite], directory, ct);
         if (File.Exists(sprite))
         {
             var key = $"previews/{asset.Id:N}/thumbs.jpg";

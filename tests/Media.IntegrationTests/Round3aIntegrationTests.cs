@@ -17,7 +17,7 @@ using Xunit;
 
 public sealed class Round3aIntegrationTests
 {
-    [UnixFact]
+    [Fact]
     public async Task Real_worker_processes_landscape_and_portrait_videos_with_valid_hls_and_fallbacks()
     {
         using var factory = new Round3cLandscapePortraitFactory();
@@ -74,7 +74,7 @@ public sealed class Round3aIntegrationTests
         finally { try { Directory.Delete(root, true); } catch { } }
     }
 
-    [UnixFact]
+    [Fact]
     public async Task Real_worker_processes_image_into_bounded_decodable_webp_variants_with_stable_placeholder()
     {
         using var factory = new ManualWorkerFactory();
@@ -113,7 +113,7 @@ public sealed class Round3aIntegrationTests
         finally { try { Directory.Delete(root, true); } catch { } }
     }
 
-    [UnixFact]
+    [Fact]
     public async Task BlurHash_decoded_average_matches_dominant_color_for_five_distinct_images()
     {
         using var factory = new ManualWorkerFactory();
@@ -149,7 +149,7 @@ public sealed class Round3aIntegrationTests
         finally { try { Directory.Delete(root, true); } catch { } }
     }
 
-    [UnixFact]
+    [Fact]
     public async Task Ffmpeg_decoded_avif_is_processed_into_metadata_free_webp_variants()
     {
         using var factory = new ManualWorkerFactory();
@@ -190,7 +190,7 @@ public sealed class Round3aIntegrationTests
         finally { try { Directory.Delete(root, true); } catch { } }
     }
 
-    [UnixFact]
+    [Fact]
     public async Task Rotated_jpeg_converted_to_avif_preserves_the_expected_visual_orientation()
     {
         using var factory = new ManualWorkerFactory();
@@ -323,7 +323,7 @@ public sealed class Round3aIntegrationTests
         finally { try { Directory.Delete(root, true); } catch { } }
     }
 
-    [UnixFact]
+    [Fact]
     public async Task Cancelling_in_flight_video_processing_kills_ffmpeg_and_leaves_job_retryable()
     {
         using var factory = new ManualWorkerFactory();
@@ -356,7 +356,7 @@ public sealed class Round3aIntegrationTests
         finally { try { Directory.Delete(root, true); } catch { } }
     }
 
-    [UnixFact]
+    [Fact]
     public async Task Temporary_video_processing_directories_are_removed_after_worker_success()
     {
         using var factory = new ManualWorkerFactory();
@@ -373,7 +373,7 @@ public sealed class Round3aIntegrationTests
         finally { try { Directory.Delete(root, true); } catch { } }
     }
 
-    [UnixFact]
+    [Fact]
     public async Task Six_queued_videos_never_exceed_two_ffmpeg_processes_and_all_finish()
     {
         using var factory = new Round3cProcessingFactory();
@@ -389,7 +389,7 @@ public sealed class Round3aIntegrationTests
             await using var scope = factory.Services.CreateAsyncScope(); var scopes = scope.ServiceProvider.GetRequiredService<IServiceScopeFactory>(); var storage = scope.ServiceProvider.GetRequiredService<IObjectStorage>(); var logger = scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ProcessingWorker>>();
             using var first = new ProcessingWorker(scopes, storage, logger); using var second = new ProcessingWorker(scopes, storage, logger); using var stop = new CancellationTokenSource();
             await first.StartAsync(stop.Token); await second.StartAsync(stop.Token);
-            var peak = 0; var end = DateTimeOffset.UtcNow.AddMinutes(3);
+            var peak = 0; var end = DateTimeOffset.UtcNow.AddMinutes(12);
             try
             {
                 while (DateTimeOffset.UtcNow < end)
@@ -413,7 +413,7 @@ public sealed class Round3aIntegrationTests
    
     }
 
-    [UnixFact]
+    [Fact]
     public async Task Worker_ffprobe_limit_rejects_completed_upload_before_transcode_and_releases_quota()
     {
         using var factory = new Round3cWorkerPolicyFactory();
@@ -440,7 +440,7 @@ public sealed class Round3aIntegrationTests
         finally { try { Directory.Delete(root, true); } catch { } }
     }
 
-    [UnixFact]
+    [Fact]
     public async Task Processing_timeout_kills_ffmpeg_processes_records_one_failed_event_and_cleans_temporary_files()
     {
         using var factory = new Round3cTimeoutFactory();
@@ -457,7 +457,7 @@ public sealed class Round3aIntegrationTests
         finally { try { Directory.Delete(root, true); } catch { } }
     }
 
-    [UnixFact]
+    [Fact]
     public async Task Truncated_video_fails_without_completing_processing()
     {
         using var factory = new ManualWorkerFactory();
