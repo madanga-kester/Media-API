@@ -10,7 +10,8 @@ $env:Media__Auth__UploadTokenSigningKey = ($line -split " = ", 2)[1]
 $env:Media__Auth__Issuer = "mabiz-api"
 $env:Media__Auth__Audience = "mabiz-media"
 $env:Media__Auth__TenantIdPattern = "mabiz-strict"
-
+$env:Cors__AllowedOrigins__0 = "http://127.0.0.1:5173"
+$env:Cors__AllowedOrigins__1 = "http://localhost:5173"
 $env:ClamAV__Enabled = "true"
 $env:ClamAV__Host = "localhost"
 $env:ClamAV__Port = "13310"
