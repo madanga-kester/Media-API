@@ -491,3 +491,4 @@ $RECYCLE.BIN/
 validation/
 
 src/Media.Api/data/
+src/Media.Worker/data/
