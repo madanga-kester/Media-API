@@ -95,8 +95,8 @@ public static class HlsLinks
         {
             if (lines[i].StartsWith("#EXT-X-STREAM-INF", StringComparison.OrdinalIgnoreCase))
             {
-                var match = System.Text.RegularExpressions.Regex.Match(lines[i], "RESOLUTION=\\d+x(\\d+)");
-                if (match.Success && int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) > max) { i++; continue; }
+                var match = System.Text.RegularExpressions.Regex.Match(lines[i], "RESOLUTION=(\\d+)x(\\d+)");
+                if (match.Success && Math.Min(int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture), int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture)) > max) { i++; continue; }
             }
             filtered.Add(lines[i]);
         }

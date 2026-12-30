@@ -52,7 +52,7 @@ public sealed class FfmpegUploadValidator(IOptions<VideoPolicyOptions> videoOpti
                 if (stream.TryGetProperty("codec_type", out var videoType) && videoType.GetString() == "video") { width = stream.TryGetProperty("width", out var w) ? w.GetInt32() : 0; height = stream.TryGetProperty("height", out var h) ? h.GetInt32() : 0; }
             }
             if (duration <= 0 || duration > options.MaxDurationSeconds) return new(false, "video_too_long", width, height, duration, hasAudio, null, Ratio(width, height));
-            if (width < 1 || height < 1 || width > options.MaxWidth || height > options.MaxHeight) return new(false, "video_resolution_too_large", width, height, duration, hasAudio, null, Ratio(width, height));
+            if (width < 1 || height < 1 || Math.Max(width, height) > Math.Max(options.MaxWidth, options.MaxHeight) || Math.Min(width, height) > Math.Min(options.MaxWidth, options.MaxHeight)) return new(false, "video_resolution_too_large", width, height, duration, hasAudio, null, Ratio(width, height));
             var ratio = Ratio(width, height);
             if (options.AllowedAspectRatios.Count > 0 && !options.AllowedAspectRatios.Any(x => Math.Abs(ParseRatio(x) - ParseRatio(ratio)) < 0.01)) return new(false, "video_aspect_not_allowed", width, height, duration, hasAudio, null, ratio);
             var loudness = hasAudio ? await LoudnessAsync(path, options, ct) : null;
