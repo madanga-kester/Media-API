@@ -1,0 +1,50 @@
+x-media: &media
+  env_file: .env
+  volumes:
+    - mediadata:/data
+  restart: unless-stopped
+  depends_on:
+    init:
+      condition: service_completed_successfully
+    clamav:
+      condition: service_started
+
+services:
+  init:
+    image: busybox
+    command: chown -R 10001:10001 /data
+    volumes:
+      - mediadata:/data
+  clamav:
+    image: clamav/clamav-debian:latest
+    environment:
+      CLAMD_CONF_StreamMaxLength: 500M
+      CLAMD_CONF_MaxFileSize: 500M
+      CLAMD_CONF_MaxScanSize: 500M
+    volumes:
+      - clamdb:/var/lib/clamav
+    restart: unless-stopped
+  api:
+    <<: *media
+    build:
+      context: .
+      dockerfile: src/Media.Api/Dockerfile
+  worker:
+    <<: *media
+    build:
+      context: .
+      dockerfile: src/Media.Worker/Dockerfile
+  caddy:
+    image: caddy:2
+    command: caddy reverse-proxy --from ${MEDIA_DOMAIN} --to api:8080
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddydata:/data
+    restart: unless-stopped
+
+volumes:
+  mediadata:
+  clamdb:
+  caddydata:
