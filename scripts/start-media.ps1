@@ -16,4 +16,6 @@ $env:ClamAV__Enabled = "true"
 $env:ClamAV__Host = "localhost"
 $env:ClamAV__Port = "13310"
 
+$secret = [Environment]::GetEnvironmentVariable("Delivery__SigningSecret", "User")
+if ($secret) { $env:Delivery__SigningSecret = $secret }
 dotnet run --project src\Media.Api --launch-profile Media.Api
